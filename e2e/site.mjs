@@ -25,6 +25,7 @@
  *     asked for stillness, on a connection that is slow or being spared, and when it cannot be played;
  *   - the trailer must play in the page, in the cut that suits the screen, and go back to being a plain
  *     link when it cannot;
+ *   - a list that lies on its side must have all its pictures by the time it is in view, before it is swept;
  *   - someone who has played before must be offered the way back in;
  *   - the parts of the page that rise into view must all arrive;
  *   - the bar at the top must stay in reach, and its links must land clear of it;
@@ -226,38 +227,54 @@ async function open(browser, url, { width, height, touch = false, dense = 1, sch
 async function readToTheEnd(page) {
   await page.evaluate(async () => {
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    // A picture that is fetched only as the reader nears it is noticed when the browser next draws the page, and
+    // not before. A slow machine may draw only a few times a second, so after each move wait until the page has
+    // been drawn where it now stands, and do not count on a fixed pause being long enough.
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const settle = async () => {
+      await Promise.race([drawn(), pause(1500)]);
+      await pause(40);
+    };
     const go = (y) => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+    const arrived = (img, ms) =>
+      img.complete
+        ? null
+        : Promise.race([
+            new Promise((r) => {
+              img.addEventListener('load', r, { once: true });
+              img.addEventListener('error', r, { once: true });
+            }),
+            pause(ms),
+          ]);
     const step = Math.max(200, Math.floor(window.innerHeight * 0.8));
     const swept = new Set();
     for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
       go(y);
-      await pause(60);
+      await settle();
       for (const strip of document.querySelectorAll('.strip')) {
         const r = strip.getBoundingClientRect();
         if (swept.has(strip) || strip.scrollWidth <= strip.clientWidth + 1 || r.bottom < 0 || r.top > window.innerHeight) continue;
         swept.add(strip);
         for (let x = 0; x <= strip.scrollWidth; x += Math.max(120, Math.floor(strip.clientWidth * 0.8))) {
           strip.scrollTo({ left: x, behavior: 'instant' });
-          await pause(60);
+          await settle();
         }
         strip.scrollTo({ left: 0, behavior: 'instant' });
       }
     }
     go(document.documentElement.scrollHeight);
-    await Promise.race([
-      Promise.all(
-        [...document.images].map((img) =>
-          img.complete
-            ? null
-            : new Promise((r) => {
-                img.addEventListener('load', r, { once: true });
-                img.addEventListener('error', r, { once: true });
-              }),
-        ),
-      ),
-      pause(15000),
-    ]);
+    await settle();
+    await Promise.all([...document.images].map((img) => arrived(img, 6000)));
+    // Whatever has still not come is brought to the middle of the screen, one picture at a time.
+    for (const img of document.images) {
+      if (img.complete && img.naturalWidth > 0) continue;
+      img.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      await settle();
+      await arrived(img, 8000);
+    }
+    for (const strip of document.querySelectorAll('.strip')) strip.scrollTo({ left: 0, behavior: 'instant' });
     go(0);
+    await settle();
   });
 }
 
@@ -369,7 +386,8 @@ async function screen(browser, base, s) {
       for (const img of document.images) {
         const name = img.currentSrc.split('/').pop() || img.getAttribute('src');
         if (!img.complete || img.naturalWidth === 0) {
-          bad.push(`${name}: did not load`);
+          const at = img.getBoundingClientRect();
+          bad.push(`${name}: did not load (asked for ${img.loading || 'at once'}, ${img.complete ? 'finished without a picture' : 'never finished'}, ${Math.round(at.top + window.scrollY)} down the page${img.closest('.strip') ? ', in a list that lies on its side' : ''})`);
           continue;
         }
         // An upright screen may be given a picture of another shape. The size that counts is the one
@@ -925,6 +943,38 @@ async function once(browser, base) {
     assert(after.klass === 'reel' && after.still, `the frame is left as ${JSON.stringify(after)}`);
     assert(after.stopped === false && !after.player, 'the poster no longer opens the file itself');
     if (CHROMIUM) g.noProblems();
+    await g.context.close();
+  });
+
+  await check('a list that lies on its side has its pictures before a thumb reaches them', async () => {
+    const g = await open(browser, base, PHONE);
+    const { page } = g;
+    const there = () =>
+      page.evaluate(() => {
+        const list = document.querySelector('.cast');
+        const all = [...list.querySelectorAll('img')];
+        const missing = all.filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => (img.currentSrc || img.getAttribute('src') || '').split('/').pop());
+        return { all: all.length, missing, late: all.filter((img) => img.loading === 'lazy').length, swept: list.scrollLeft, onItsSide: list.scrollWidth > list.clientWidth + 1 };
+      });
+    // while the list is far below, none of it is fetched
+    let now = await there();
+    assert(now.onItsSide && now.all >= 6, `the warriors on a phone: ${JSON.stringify(now)}`);
+    assert(now.missing.length === now.all, `${now.all - now.missing.length} of the warriors' pictures were fetched before the list was anywhere near`);
+    // bring the list onto the screen, and leave it unswept
+    await page.evaluate(async () => {
+      document.querySelector('.cast').scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    await page
+      .waitForFunction(() => [...document.querySelectorAll('.cast img')].every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 15000 })
+      .catch(() => {});
+    now = await there();
+    assert(now.swept === 0, 'the list was swept');
+    // Some browsers fetch the hidden cards' pictures of their own accord and some wait for each card to be swept
+    // into view, so the page asks for them all itself: none may be left to be fetched late.
+    assert(now.late === 0, `${now.late} of the list's pictures are still left to be fetched only when their cards are swept into view`);
+    assert(now.missing.length === 0, `with the list in view and not yet swept, these had not come: ${now.missing.join(', ')}`);
+    g.noProblems();
     await g.context.close();
   });
 

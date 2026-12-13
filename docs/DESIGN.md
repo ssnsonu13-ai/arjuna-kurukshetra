@@ -216,6 +216,7 @@ Its pictures and its films are the game's own: recorded from it as it plays, or 
 - The browser still takes a moment to make an inlined font ready, so a script of a few lines keeps the page unpainted until it is, and gives up after 0.4 seconds whatever happens.
 - The picture of the first screen is asked for in the head of the page, in an upright shape for an upright screen and a wide one otherwise, and in the size the screen needs.
 - Every picture has its width and height in the markup, most come in two sizes, and all but the first are loaded only as the reader nears them.
+- A list that lies on its side keeps most of its cards out of sight, and some browsers fetch a card's picture only when the card is swept into view. So as such a list comes near, the page asks for all its pictures, and they are there before a thumb reaches them.
 - No script and no style sheet is fetched from anywhere. The film is asked for only after everything else has arrived.
 - While the page is read, the browser is asked to fetch the game's code and fonts at low priority, so *Play now* opens quickly.
 
@@ -238,6 +239,7 @@ And once:
 - on a slow phone connection the first screen is drawn within 2.5 seconds;
 - the film behind the heading is the right cut for the screen, stops and starts at its button, stays stopped on the next visit, and rests out of sight; and it is done without in each of the cases listed above;
 - the trailer plays in the page in the cut that suits the screen, for as long as the page says it lasts, and falls back to a plain link when it cannot be played;
+- a list that lies on its side has all its pictures by the time it is in view, before it is swept;
 - a returning player is offered *Continue* with the right chapter and best times, and a damaged save changes nothing;
 - the parts that rise into view all arrive;
 - the bar stays in reach and each of its links lands clear of it;
@@ -258,7 +260,7 @@ The films are H.264, which every current phone and computer plays. A test machin
 | Types | `npm run typecheck` | The code compiles under TypeScript's strict settings |
 | Rules | `npm test` | 101 unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner, and of the home page's reading of a save against the game's own |
 | The built game in a browser | `npm run build && npm run e2e` | 17 checks in headless Chromium: the page loads with no console errors or failed requests; fonts load; numbers are set in lining figures; every menu opens; a game starts, pauses and resumes; a fall leads to the counsel screen and back; each of the five chapters runs from its first line to its last; the ending appears; progress survives a reload; and the same on a phone-sized touch screen, including the note for a phone held upright |
-| The built site in a browser | `npm run build && npm run e2e:site` | 59 checks of the home page on six screens, from a 360-pixel phone to a 1920-pixel desktop (see [The site](#the-site)) |
+| The built site in a browser | `npm run build && npm run e2e:site` | 60 checks of the home page on six screens, from a 360-pixel phone to a 1920-pixel desktop (see [The site](#the-site)) |
 | Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation from the Mahabharata agrees with its source, and what the home page says about the game agrees with the game's own code |
 | The site's Sanskrit | `python3 scripts/subset_site_font.py --check` | The small font made for the home page sets every stretch of its Devanagari exactly as the full typeface does |
 

@@ -2039,6 +2039,27 @@
           ).observe(hero);
         }
 
+        // A list that lies on its side keeps most of its cards out of sight, and a browser may wait to fetch a
+        // card's picture until the card itself is swept into view. So as such a list comes near, all its pictures
+        // are asked for: by the time a thumb reaches it they are there.
+        if (window.IntersectionObserver) {
+          var near = new IntersectionObserver(
+            function (entries) {
+              for (var i = 0; i < entries.length; i++) {
+                var list = entries[i].target;
+                if (!entries[i].isIntersecting) continue;
+                near.unobserve(list);
+                if (list.scrollWidth <= list.clientWidth + 1) continue; // a wide screen: it is not on its side
+                var late = list.querySelectorAll('img[loading="lazy"]');
+                for (var j = 0; j < late.length; j++) late[j].loading = 'eager';
+              }
+            },
+            { rootMargin: '100% 0px' },
+          );
+          var lists = doc.querySelectorAll('.strip');
+          for (var n = 0; n < lists.length; n++) near.observe(lists[n]);
+        }
+
         // The picture behind the heading, moving. It is fetched only when the page has finished loading, never
         // on a connection that is slow or being spared, and never for a reader who has asked for stillness.
         var film = hero && hero.querySelector('.film');
