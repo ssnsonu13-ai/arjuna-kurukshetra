@@ -6,7 +6,7 @@ A third-person archery game for the browser. You are Arjuna on five days of the 
 
 Free. It runs in a current browser on a computer or a phone, with nothing to install and no account.
 
-[![Arjuna and Krishna in the chariot between the two armies](site/img/hero-1280.jpg)](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/play/)
+[![Arjuna draws his bow from the chariot that Krishna drives, under the ape banner](site/img/hero-1280.jpg)](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/play/)
 
 ## What is in it
 
