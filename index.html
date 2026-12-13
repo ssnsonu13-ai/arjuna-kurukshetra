@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GANDIVA: Arjuna at Kurukshetra. A free game for the browser</title>
+    <meta
+      name="description"
+      content="Play as Arjuna, with Krishna at the reins, through five chapters of the war at Kurukshetra. A free third-person archery game for the browser, on a computer or a phone. Verses from the Bhagavad Gita mark the way."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5efe3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#120d09" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://ssnsonu13-ai.github.io/arjuna-kurukshetra/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GANDIVA" />
+    <meta property="og:title" content="GANDIVA: Arjuna at Kurukshetra" />
+    <meta
+      property="og:description"
+      content="Draw the bow Gandiva as Arjuna, with Krishna at the reins, through five chapters of the war at Kurukshetra. Free, in the browser, on a computer or a phone."
+    />
+    <meta property="og:url" content="https://ssnsonu13-ai.github.io/arjuna-kurukshetra/" />
+    <meta property="og:image" content="https://ssnsonu13-ai.github.io/arjuna-kurukshetra/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Arjuna and Krishna in their chariot under the ape banner, on the field of Kurukshetra." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- The verse printed on this page; scripts/check_sources.py compares it with the game's own. -->
+    <meta name="gandiva:verses" content="2.47" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      /*
+       * One typeface, the game's own. The Devanagari face here is cut down to the letters this page uses
+       * (scripts/subset_site_font.py). The build writes all three faces into the page itself (vite.config.ts),
+       * and the few lines of script below the styles keep the page from being drawn until the browser has
+       * read them, so the first thing drawn is already set in them and nothing moves afterwards.
+       */
+      @font-face {
+        font-family: 'Tiro';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('/fonts/tiro-devanagari-site.woff2') format('woff2');
+        unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+      }
+      @font-face {
+        font-family: 'Tiro';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('/fonts/tiro-latin-ext.woff2') format('woff2');
+        unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+          U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: 'Tiro';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('/fonts/tiro-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+          U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      :root {
+        --paper: #f5efe3;
+        --ink: #1b1510;
+        --soft: #5d5144;
+        --rule: #d6c9b1;
+        --accent: #9c3f18;
+        --card: #ede4d2;
+        --btn: #1b1510;
+        --btn-ink: #f5efe3;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #120d09;
+          --ink: #f3ead6;
+          --soft: #b9aa90;
+          --rule: #3a2c1e;
+          --accent: #e9a23b;
+          --card: #1c140d;
+          --btn: #e9a23b;
+          --btn-ink: #120d09;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--paper);
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        scroll-behavior: smooth;
+        scroll-padding-top: 1.5rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      html.wait body {
+        visibility: hidden;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        /* The second number is the x-height of Tiro: a fallback face is drawn to the same size until Tiro arrives. */
+        font: 400 1.0625rem/1.62 'Tiro', Georgia, 'Noto Serif', 'Times New Roman', serif;
+        font-size-adjust: 0.478;
+        font-synthesis: none;
+        -webkit-font-smoothing: antialiased;
+        overflow-wrap: break-word;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul,
+      dl,
+      dd,
+      figure,
+      table {
+        margin: 0;
+        padding: 0;
+        font-weight: 400;
+      }
+      ol,
+      ul {
+        list-style: none;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        background: var(--card);
+      }
+      a {
+        color: inherit;
+        text-decoration-color: var(--accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+      }
+      a:hover {
+        color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 71rem;
+        margin-inline: auto;
+        padding-inline: max(1.2rem, env(safe-area-inset-left)) max(1.2rem, env(safe-area-inset-right));
+      }
+      @media (min-width: 48rem) {
+        .wrap {
+          padding-inline: 2.5rem;
+        }
+      }
+      .skip {
+        position: absolute;
+        left: -999rem;
+      }
+      .skip:focus {
+        left: 1rem;
+        top: 1rem;
+        z-index: 5;
+        background: var(--paper);
+        padding: 0.6rem 0.9rem;
+      }
+      .label {
+        font-size: 0.74rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--soft);
+      }
+
+      /* --- the top line --------------------------------------------------- */
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 1.4rem;
+        padding-block: 0.45rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      .top a {
+        display: inline-block;
+        padding-block: 0.7rem;
+        text-decoration: none;
+      }
+      .mark {
+        margin-right: auto;
+        font-size: 1.05rem;
+        letter-spacing: 0.34em;
+      }
+      .top nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.4rem;
+        font-size: 0.95rem;
+      }
+      .top nav a:hover,
+      .top .go:hover {
+        text-decoration: underline;
+      }
+      .top .go {
+        color: var(--accent);
+        font-size: 0.95rem;
+      }
+      /* On a narrow screen the name and "Play" share the first line; the sections take the second. */
+      @media (max-width: 47.99rem) {
+        .top nav {
+          order: 3;
+          width: 100%;
+          justify-content: space-between;
+          gap: 0 0.5rem;
+          font-size: 0.92rem;
+        }
+        .top .go {
+          font-size: 1rem;
+          padding-inline: 1rem 0;
+        }
+      }
+
+      /* --- the entry ------------------------------------------------------- */
+      .entry {
+        display: grid;
+        gap: 2.2rem;
+        padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 4.5rem);
+      }
+      @media (min-width: 62rem) {
+        .entry {
+          grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+          gap: 3.5rem;
+          align-items: start;
+        }
+      }
+      .deva {
+        color: var(--accent);
+        font-size: clamp(1.9rem, 5.2vw, 2.6rem);
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: clamp(3rem, 11vw, 5.4rem);
+        line-height: 1;
+        letter-spacing: -0.01em;
+        margin-top: 0.1em;
+      }
+      .said {
+        margin-top: 0.9rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.9rem;
+        align-items: baseline;
+        color: var(--soft);
+      }
+      .said .how {
+        font-size: 1.15rem;
+        color: var(--ink);
+      }
+      .senses {
+        margin-top: 1.5rem;
+        counter-reset: sense;
+        display: grid;
+        gap: 0.75rem;
+        max-width: 34rem;
+      }
+      .senses li {
+        counter-increment: sense;
+        display: grid;
+        grid-template-columns: 1.6rem 1fr;
+      }
+      .senses li::before {
+        content: counter(sense) '.';
+        color: var(--soft);
+      }
+      .origin {
+        margin-top: 1.9rem;
+        max-width: 34rem;
+        color: var(--soft);
+      }
+      .origin .label {
+        margin-right: 0.5rem;
+      }
+      .cite {
+        white-space: nowrap;
+      }
+      .act {
+        margin-top: 1.7rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.9rem 1.4rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 3.25rem;
+        padding: 0.7rem 1.9rem;
+        background: var(--btn);
+        color: var(--btn-ink);
+        font-size: 0.95rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        text-decoration: none;
+        border: 1px solid var(--btn);
+      }
+      .btn:hover {
+        background: transparent;
+        color: var(--ink);
+      }
+      .act small {
+        font-size: 0.95rem;
+        color: var(--soft);
+      }
+      figure figcaption {
+        margin-top: 0.6rem;
+        font-size: 0.92rem;
+        color: var(--soft);
+      }
+      .counts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+      }
+      @media (min-width: 48rem) {
+        .counts {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .counts li {
+        padding: 1.1rem 0.2rem 1rem;
+      }
+      .counts b {
+        display: block;
+        font-weight: 400;
+        font-size: clamp(2rem, 6vw, 2.9rem);
+        line-height: 1.1;
+      }
+
+      /* --- sections -------------------------------------------------------- */
+      .sec {
+        padding-block: clamp(2.6rem, 7vw, 5rem);
+        border-bottom: 1px solid var(--rule);
+      }
+      .sec > .wrap {
+        display: grid;
+        gap: 1.4rem;
+      }
+      @media (min-width: 62rem) {
+        .sec > .wrap {
+          grid-template-columns: 12rem minmax(0, 1fr);
+          gap: 2.5rem;
+        }
+      }
+      h2 {
+        font-size: 0.8rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--soft);
+        padding-top: 0.5rem;
+      }
+      .lead {
+        font-size: clamp(1.35rem, 3.4vw, 1.95rem);
+        line-height: 1.32;
+        max-width: 26em;
+      }
+      .cols {
+        margin-top: 2rem;
+        display: grid;
+        gap: 1.6rem 2.5rem;
+      }
+      @media (min-width: 40rem) {
+        .cols {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      h3 {
+        font-size: 1.3rem;
+        line-height: 1.25;
+        margin-bottom: 0.35rem;
+      }
+      .cols p,
+      .text p {
+        color: var(--soft);
+      }
+      .astras {
+        margin-top: 0.6rem;
+        display: grid;
+        gap: 0.15rem;
+        color: var(--soft);
+      }
+      .astras span {
+        color: var(--ink);
+      }
+      .pair {
+        margin-top: 2.4rem;
+        display: grid;
+        gap: 1.6rem;
+      }
+      @media (min-width: 40rem) {
+        .pair {
+          grid-template-columns: 1.55fr 1fr;
+          align-items: end;
+        }
+      }
+
+      /* --- the five chapters ---------------------------------------------- */
+      .chapters {
+        display: grid;
+      }
+      .chapters > li {
+        display: grid;
+        gap: 1rem 2.2rem;
+        padding-block: 1.9rem;
+        border-top: 1px solid var(--rule);
+      }
+      .chapters > li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      @media (min-width: 48rem) {
+        .chapters > li {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+          align-items: center;
+        }
+      }
+      .chapters .when {
+        display: flex;
+        gap: 0.9rem;
+        align-items: baseline;
+      }
+      .chapters .no {
+        color: var(--accent);
+        font-size: 1.05rem;
+        letter-spacing: 0.08em;
+      }
+      .chapters h3 {
+        font-size: clamp(1.7rem, 4.6vw, 2.3rem);
+        line-height: 1.12;
+        margin: 0.3rem 0 0.2rem;
+      }
+      .chapters .sa {
+        color: var(--soft);
+      }
+      .chapters .sa span:first-child {
+        color: var(--accent);
+        margin-right: 0.5rem;
+      }
+      .chapters p.blurb {
+        margin-top: 0.7rem;
+        max-width: 30em;
+      }
+      .chapters p.from {
+        margin-top: 0.7rem;
+        font-size: 0.92rem;
+        color: var(--soft);
+      }
+
+      /* --- the verse ------------------------------------------------------- */
+      .verse {
+        background: var(--card);
+        padding: clamp(1.4rem, 5vw, 2.6rem);
+        max-width: 44rem;
+      }
+      .verse .sk {
+        font-size: clamp(1.2rem, 3.9vw, 1.6rem);
+        line-height: 1.75;
+        color: var(--accent);
+      }
+      .verse .tr {
+        margin-top: 0.8rem;
+        font-size: 0.98rem;
+        color: var(--soft);
+      }
+      .verse .en {
+        margin-top: 1rem;
+        font-size: 1.15rem;
+        line-height: 1.5;
+      }
+      .verse .label {
+        display: block;
+        margin-bottom: 1rem;
+      }
+      .verse span.l {
+        display: block;
+      }
+      .text {
+        display: grid;
+        gap: 1rem;
+        max-width: 40rem;
+      }
+      .text .verse {
+        margin-bottom: 0.8rem;
+      }
+
+      /* --- the keys -------------------------------------------------------- */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.98rem;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.6rem 1rem 0.6rem 0;
+        border-top: 1px solid var(--rule);
+        font-weight: 400;
+      }
+      thead th {
+        border-top: 0;
+        font-size: 0.74rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--soft);
+      }
+      tbody th {
+        width: 30%;
+      }
+      td {
+        color: var(--soft);
+      }
+      kbd {
+        font: inherit;
+        font-size: 0.86em;
+        color: var(--ink);
+        padding: 0.05em 0.42em;
+        border: 1px solid var(--rule);
+        white-space: nowrap;
+      }
+      @media (max-width: 39.99rem) {
+        thead {
+          position: absolute;
+          left: -999rem;
+        }
+        tr,
+        tbody th,
+        td {
+          display: block;
+          width: auto;
+          border: 0;
+          padding: 0;
+        }
+        tr {
+          padding-block: 0.75rem;
+          border-top: 1px solid var(--rule);
+        }
+        tbody tr:first-child {
+          border-top: 0;
+          padding-top: 0;
+        }
+        td {
+          margin-top: 0.2rem;
+          display: grid;
+          grid-template-columns: 5.2rem 1fr;
+        }
+        td::before {
+          content: attr(data-l);
+          font-size: 0.7rem;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          padding-top: 0.32em;
+        }
+      }
+      .note {
+        margin-top: 1.2rem;
+        color: var(--soft);
+        max-width: 40rem;
+      }
+
+      /* --- the ledger ------------------------------------------------------ */
+      .ledger {
+        display: grid;
+      }
+      .ledger > div {
+        display: grid;
+        grid-template-columns: 4.6rem minmax(0, 1fr);
+        gap: 0 1.2rem;
+        padding-block: 1.1rem;
+        border-top: 1px solid var(--rule);
+      }
+      .ledger > div:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      @media (min-width: 48rem) {
+        .ledger > div {
+          grid-template-columns: 7rem minmax(0, 1fr);
+        }
+      }
+      .ledger dt {
+        font-size: clamp(1.9rem, 5vw, 2.6rem);
+        line-height: 1.05;
+        color: var(--accent);
+      }
+      .ledger dd b {
+        display: block;
+        font-weight: 400;
+        font-size: 1.15rem;
+      }
+      .ledger dd span {
+        color: var(--soft);
+      }
+
+      /* --- the last word --------------------------------------------------- */
+      .last {
+        padding-block: clamp(3rem, 9vw, 6rem);
+      }
+      .last p.big {
+        font-size: clamp(2rem, 7vw, 3.6rem);
+        line-height: 1.08;
+        max-width: 14em;
+      }
+      .last .act {
+        margin-top: 1.8rem;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        padding-block: 1.6rem calc(2rem + env(safe-area-inset-bottom));
+        font-size: 0.92rem;
+        color: var(--soft);
+      }
+      footer .wrap {
+        display: grid;
+        gap: 0.5rem;
+      }
+    </style>
+    <script>
+      // The typeface is part of this page, but a browser still needs a moment to read it. Draw nothing until it
+      // has (a few thousandths of a second), so that no line is ever set twice. Without scripts the page simply
+      // shows at once.
+      (function (root) {
+        if (!document.fonts || !document.fonts.load) return;
+        var show = function () {
+          root.classList.remove('wait');
+        };
+        root.classList.add('wait');
+        // one letter from each of the three faces: Latin, Latin with marks, Devanagari
+        document.fonts.load('1em Tiro', 'G\u0101\u0917').then(show, show);
+        setTimeout(show, 400);
+      })(document.documentElement);
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "GANDIVA: Arjuna at Kurukshetra",
+        "url": "https://ssnsonu13-ai.github.io/arjuna-kurukshetra/",
+        "image": "https://ssnsonu13-ai.github.io/arjuna-kurukshetra/og.jpg",
+        "description": "A free third-person archery game for the browser. Play as Arjuna, with Krishna at the reins, through five chapters of the war at Kurukshetra.",
+        "genre": ["Action", "Archery"],
+        "gamePlatform": ["Web browser"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "playMode": "SinglePlayer",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/license/mit",
+        "author": { "@type": "Person", "name": "ssnsonu13-ai", "url": "https://github.com/ssnsonu13-ai" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="wrap top">
+      <a class="mark" href="./" aria-label="GANDIVA, home">GANDIVA</a>
+      <nav aria-label="On this page">
+        <a href="#game">The game</a>
+        <a href="#chapters">Chapters</a>
+        <a href="#keys">Keys</a>
+        <a href="#sources">Sources</a>
+        <a href="#made">Making</a>
+      </nav>
+      <a class="go" href="./play/">Play</a>
+    </header>
+
+    <main id="main">
+      <div class="wrap entry">
+        <div>
+          <p class="deva" lang="sa">गाण्डीव</p>
+          <h1>Gandiva</h1>
+          <p class="said"><span class="how" lang="sa-Latn">gāṇ·ḍī·va</span> <span class="label">noun, Sanskrit</span></p>
+          <ol class="senses">
+            <li><span>The bow of Arjuna: “Arjuna's bow, of world-wide fame, called Gandiva” <span class="cite">(Virāṭa Parva §43).</span></span></li>
+            <li><span>A free game for the browser. You are Arjuna, Krishna holds the reins, and the war at Kurukshetra is told in five chapters.</span></li>
+            <li><span>Something to draw, aim and let go, on a computer or a phone.</span></li>
+          </ol>
+          <div class="act">
+            <a class="btn" href="./play/" data-play>Play it</a>
+            <small>Free. Nothing to install, no account.</small>
+          </div>
+          <p class="origin"><span class="label">Origin</span> The Mahabharata. Varuna, lord of the waters, hands it over before the burning of the Khandava forest: “He then gave that wonderful jewel of a bow that was endued with great energy.” <span class="cite">(Ādi Parva §227)</span></p>
+        </div>
+        <figure>
+          <picture>
+            <source
+              type="image/webp"
+              srcset="./site/img/hero-800.webp 800w, ./site/img/hero-1280.webp 1280w, ./site/img/hero-1920.webp 1920w"
+              sizes="(min-width: 62rem) 54vw, 100vw"
+            />
+            <img
+              src="./site/img/hero-1280.jpg"
+              width="1280"
+              height="800"
+              alt="Arjuna, in gold, and Krishna, dark, with a peacock feather in his crown, stand in a chariot drawn by white horses. Above them flies a red banner with an ape on it."
+              fetchpriority="high"
+              decoding="async"
+            />
+          </picture>
+          <figcaption>Arjuna and Krishna under the ape banner. Every figure in the game is drawn by code.</figcaption>
+        </figure>
+      </div>
+
+      <div class="wrap">
+        <ul class="counts">
+          <li><b>5</b><span class="label">chapters</span></li>
+          <li><b>11</b><span class="label">stages</span></li>
+          <li><b>5</b><span class="label">astras</span></li>
+          <li><b>30</b><span class="label">verses of the Gita</span></li>
+        </ul>
+      </div>
+
+      <section class="sec" id="game" aria-labelledby="h-game">
+        <div class="wrap">
+          <h2 id="h-game">The game</h2>
+          <div>
+            <p class="lead">It is the morning of the war. Two hosts face each other on the field of Kurukshetra, and you ask Krishna to drive you out between them.</p>
+            <div class="cols">
+              <div>
+                <h3>The bow</h3>
+                <p>Hold to draw, let go to loose. The longer the draw, the farther and harder the arrow flies. Arrows drop over distance, so you aim a little high at a far mark.</p>
+              </div>
+              <div>
+                <h3>The astras</h3>
+                <p>Five weapons called down by name, earned as the war goes on. Each one spends tejas, the fire the astras draw on.</p>
+                <ul class="astras">
+                  <li><span lang="sa-Latn">Āgneyāstra</span>, of Agni, fire</li>
+                  <li><span lang="sa-Latn">Vāyavyāstra</span>, of Vayu, wind</li>
+                  <li><span lang="sa-Latn">Vāruṇāstra</span>, of Varuna, the waters</li>
+                  <li><span lang="sa-Latn">Tvāṣṭrāstra</span>, of Tvashtri, the shaper</li>
+                  <li><span lang="sa-Latn">Aindrāstra</span>, of Indra, his father</li>
+                </ul>
+              </div>
+              <div>
+                <h3>The chariot</h3>
+                <p>Krishna drives and you say where. Your hands stay on the bow. Four white horses, the ape on the banner, and the conch Devadatta to scatter the men who come too close.</p>
+              </div>
+              <div>
+                <h3>The great warriors</h3>
+                <p>Bhishma, whom no one can beat while he fights. Bhagadatta on the elephant Supratika. Jayadratha, before the sun sets. Karna, when the wheel sinks.</p>
+              </div>
+            </div>
+            <div class="pair">
+              <figure>
+                <picture>
+                  <source type="image/webp" srcset="./site/img/play-640.webp 640w, ./site/img/play-1280.webp 1280w" sizes="(min-width: 62rem) 34rem, (min-width: 40rem) 58vw, 100vw" />
+                  <img src="./site/img/play-1280.jpg" width="1280" height="720" alt="The game as it is played on a computer: Arjuna aims from the chariot at a line of soldiers, with his health, his tejas and the belt of astras along the bottom of the screen." loading="lazy" decoding="async" />
+                </picture>
+                <figcaption>On a computer: mouse and keyboard.</figcaption>
+              </figure>
+              <figure>
+                <picture>
+                  <source type="image/webp" srcset="./site/img/phone-640.webp 640w, ./site/img/phone-1280.webp 1280w" sizes="(min-width: 62rem) 22rem, (min-width: 40rem) 36vw, 100vw" />
+                  <img src="./site/img/phone-1280.jpg" width="1280" height="591" alt="The same game on a phone held sideways, with a bow button under the right thumb." loading="lazy" decoding="async" />
+                </picture>
+                <figcaption>On a phone, held sideways: two thumbs.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="chapters" aria-labelledby="h-chapters">
+        <div class="wrap">
+          <h2 id="h-chapters">Five chapters</h2>
+          <ol class="chapters">
+            <li>
+              <div>
+                <p class="when"><span class="no">I</span><span class="label">The first day</span></p>
+                <h3>The Despair</h3>
+                <p class="sa"><span lang="sa">विषाद</span><span lang="sa-Latn">Viṣāda</span></p>
+                <p class="blurb">Dawn over two hosts. Arjuna asks to be driven between them, and Gandiva slips from his hand.</p>
+                <p class="from">Stages: The Camp at Dawn. Between the Two Armies.<br />From the Bhīṣma Parva and the Bhagavad Gītā.</p>
+              </div>
+              <picture>
+                <source type="image/webp" srcset="./site/img/ch1-640.webp 640w, ./site/img/ch1-1280.webp 1280w" sizes="(min-width: 62rem) 27rem, (min-width: 48rem) 48vw, 100vw" />
+                <img src="./site/img/ch1-1280.jpg" width="1280" height="720" alt="The chariot stands between two distant armies. A line of the game reads: Krishna. Partha, behold these Kurus, assembled." loading="lazy" decoding="async" />
+              </picture>
+            </li>
+            <li>
+              <div>
+                <p class="when"><span class="no">II</span><span class="label">The tenth day</span></p>
+                <h3>The Bed of Arrows</h3>
+                <p class="sa"><span lang="sa">शरशय्या</span><span lang="sa-Latn">Śara-śayyā</span></p>
+                <p class="blurb">None can beat the grandsire while he fights. Shikhandi goes before, and Bhishma lowers his bow.</p>
+                <p class="from">Stages: The Grandsire's Storm. Shikhandi Before You.<br />From the Bhīṣma Parva.</p>
+              </div>
+              <picture>
+                <source type="image/webp" srcset="./site/img/ch2-640.webp 640w, ./site/img/ch2-1280.webp 1280w" sizes="(min-width: 62rem) 27rem, (min-width: 48rem) 48vw, 100vw" />
+                <img src="./site/img/ch2-1280.jpg" width="1280" height="720" alt="Under a red evening sky, Bhishma lies on a bed of arrows that hold his body off the ground." loading="lazy" decoding="async" />
+              </picture>
+            </li>
+            <li>
+              <div>
+                <p class="when"><span class="no">III</span><span class="label">The twelfth day</span></p>
+                <h3>The Sworn</h3>
+                <p class="sa"><span lang="sa">संशप्तक</span><span lang="sa-Latn">Saṁśaptaka</span></p>
+                <p class="blurb">The Trigartas have sworn to kill Arjuna or die, and draw him south. Then Bhagadatta comes on Supratika.</p>
+                <p class="from">Stages: The Oath of the Trigartas. Supratika.<br />From the Droṇa Parva.</p>
+              </div>
+              <picture>
+                <source type="image/webp" srcset="./site/img/ch3-640.webp 640w, ./site/img/ch3-1280.webp 1280w" sizes="(min-width: 62rem) 27rem, (min-width: 48rem) 48vw, 100vw" />
+                <img src="./site/img/ch3-1280.jpg" width="1280" height="720" alt="Krishna stands up in the chariot in front of Arjuna and takes a weapon on his own breast." loading="lazy" decoding="async" />
+              </picture>
+            </li>
+            <li>
+              <div>
+                <p class="when"><span class="no">IV</span><span class="label">The fourteenth day</span></p>
+                <h3>Before the Sun Sets</h3>
+                <p class="sa"><span lang="sa">जयद्रथवध</span><span lang="sa-Latn">Jayadratha-vadha</span></p>
+                <p class="blurb">Abhimanyu is dead. Arjuna has vowed that Jayadratha falls before sunset, or he himself enters the fire.</p>
+                <p class="from">Stages: The Vow. A Lake in the Midst of War. Before the Sun Sets.<br />From the Droṇa Parva.</p>
+              </div>
+              <picture>
+                <source type="image/webp" srcset="./site/img/ch4-640.webp 640w, ./site/img/ch4-1280.webp 1280w" sizes="(min-width: 62rem) 27rem, (min-width: 48rem) 48vw, 100vw" />
+                <img src="./site/img/ch4-1280.jpg" width="1280" height="720" alt="A sudden darkness lies over the field and the tents of the Kuru host, as if the sun had set." loading="lazy" decoding="async" />
+              </picture>
+            </li>
+            <li>
+              <div>
+                <p class="when"><span class="no">V</span><span class="label">The seventeenth day</span></p>
+                <h3>The Wheel</h3>
+                <p class="sa"><span lang="sa">कर्णवध</span><span lang="sa-Latn">Karṇa-vadha</span></p>
+                <p class="blurb">Karna and Arjuna meet at last: a serpent arrow, a sinking wheel, and the arrow called Anjalika.</p>
+                <p class="from">Stages: The Two Bowmen. The Wheel.<br />From the Karṇa Parva.</p>
+              </div>
+              <picture>
+                <source type="image/webp" srcset="./site/img/ch5-640.webp 640w, ./site/img/ch5-1280.webp 1280w" sizes="(min-width: 62rem) 27rem, (min-width: 48rem) 48vw, 100vw" />
+                <img src="./site/img/ch5-1280.jpg" width="1280" height="720" alt="Karna, on the ground beside his chariot, raises a hand and asks Arjuna to wait while he lifts the sunken wheel." loading="lazy" decoding="async" />
+              </picture>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="sec" id="verses" aria-labelledby="h-verses">
+        <div class="wrap">
+          <h2 id="h-verses">The verses</h2>
+          <div class="text">
+            <div class="verse">
+              <span class="label">Bhagavad Gītā 2.47 · Krishna</span>
+              <p class="sk" lang="sa"><span class="l">कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।</span><span class="l">मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि ॥</span></p>
+              <p class="tr" lang="sa-Latn"><span class="l">karmaṇy evādhikāras te mā phaleṣu kadācana</span><span class="l">mā karma-phala-hetur bhūr mā te saṅgo 'stv akarmaṇi</span></p>
+              <p class="en">Your right is to action alone, never to its fruits. Do not let the fruit of action be your motive, nor be attached to inaction.</p>
+            </div>
+            <p>Thirty verses of the Gita stand in the game where the story calls for them, in Devanagari, in Roman letters and in English. When Arjuna falls, Krishna answers with one of them, and you may rise and go on.</p>
+            <p>The English was written for this game. It follows no published translation, and it claims no authority beyond staying close to the Sanskrit.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="keys" aria-labelledby="h-keys">
+        <div class="wrap">
+          <h2 id="h-keys">Keys</h2>
+          <div>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">To</th>
+                  <th scope="col">Keyboard and mouse</th>
+                  <th scope="col">Touch</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Move</th><td data-l="Keys"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></td><td data-l="Touch"><span>Left thumb, anywhere on the left half</span></td></tr>
+                <tr><th scope="row">Look and aim</th><td data-l="Keys"><span>Mouse</span></td><td data-l="Touch"><span>Drag on the right half</span></td></tr>
+                <tr><th scope="row">Draw, then loose</th><td data-l="Keys"><span>Hold the left button, let go</span></td><td data-l="Touch"><span>Hold the bow button, slide to aim, lift</span></td></tr>
+                <tr><th scope="row">Run</th><td data-l="Keys"><span><kbd>Shift</kbd></span></td><td data-l="Touch"><span>Push the stick to its edge</span></td></tr>
+                <tr><th scope="row">Roll under arrows</th><td data-l="Keys"><span><kbd>C</kbd></span></td><td data-l="Touch"><span>Button</span></td></tr>
+                <tr><th scope="row">Blow the conch</th><td data-l="Keys"><span><kbd>R</kbd></span></td><td data-l="Touch"><span>Button</span></td></tr>
+                <tr><th scope="row">Choose an astra</th><td data-l="Keys"><span><kbd>1</kbd> to <kbd>5</kbd>, or the wheel; <kbd>Q</kbd> for a plain arrow</span></td><td data-l="Touch"><span>Tap the belt</span></td></tr>
+                <tr><th scope="row">Mount, step down, act</th><td data-l="Keys"><span><kbd>F</kbd></span></td><td data-l="Touch"><span>Tap the prompt</span></td></tr>
+                <tr><th scope="row">Pause</th><td data-l="Keys"><span><kbd>Esc</kbd> or <kbd>P</kbd></span></td><td data-l="Touch"><span>Button</span></td></tr>
+              </tbody>
+            </table>
+            <p class="note">The game teaches these as it goes, and the whole list is in its menu under How to play. Progress is kept in your browser, on your own device.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="sources" aria-labelledby="h-sources">
+        <div class="wrap">
+          <h2 id="h-sources">Sources</h2>
+          <div>
+            <p class="lead">The story is not ours. So every borrowed word was checked against the text it came from.</p>
+            <dl class="ledger" style="margin-top: 2rem">
+              <div>
+                <dt data-count="verses">30</dt>
+                <dd><b>verses of the Bhagavad Gita</b><span>Each one compared, letter for letter, with an open dataset of the Sanskrit; each transliteration checked against its own Devanagari.</span></dd>
+              </div>
+              <div>
+                <dt data-count="quotations-notes">132</dt>
+                <dd><b>quotations from the Mahabharata</b><span>In the notes on the game's people, weapons and chapters. Each stands word for word in the section it cites of K. M. Ganguli's translation.</span></dd>
+              </div>
+              <div>
+                <dt data-count="quotations-game">6</dt>
+                <dd><b>quotations inside the game</b><span>In its codex and its notes on the astras, checked the same way.</span></dd>
+              </div>
+              <div>
+                <dt>1</dt>
+                <dd><b>list of what the game makes up</b><span>Where the game adds to the epic, or leaves something out, the notes say so, and so does the last page of the codex.</span></dd>
+              </div>
+            </dl>
+            <p class="note">One translation was read, of one recension, and a script can prove that a quotation is exact but not that a summary is fair. <a href="https://github.com/ssnsonu13-ai/arjuna-kurukshetra/blob/main/docs/SOURCES.md">Read the notes, with every citation</a>. If you find a mistake, <a href="https://github.com/ssnsonu13-ai/arjuna-kurukshetra/issues">please say so</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="made" aria-labelledby="h-made">
+        <div class="wrap">
+          <h2 id="h-made">Making</h2>
+          <div class="text">
+            <p class="lead">No pictures and no recordings are stored in the game. The field, the figures, the banners and every sound are made by code when the page opens.</p>
+            <p>It is written in TypeScript on three.js, and the whole of it is open: the code, the tests, the design notes and the checks on the sources. It was made by <a href="https://github.com/ssnsonu13-ai">ssnsonu13-ai</a> with the help of Claude, Anthropic's AI model.</p>
+            <p>The game is new. Its difficulty was measured with a scripted player and not yet with people, so if a fight feels unfair, that is worth knowing.</p>
+            <p><a href="https://github.com/ssnsonu13-ai/arjuna-kurukshetra">The code on GitHub</a></p>
+          </div>
+        </div>
+      </section>
+
+      <div class="wrap last">
+        <p class="big">The horses are yoked. Krishna has the reins.</p>
+        <div class="act">
+          <a class="btn" href="./play/" data-play>Play it</a>
+          <small>Works in a current browser on a computer or a phone.</small>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>GANDIVA: Arjuna at Kurukshetra. An original game; the story belongs to the Mahabharata.</p>
+        <p>Code under the MIT licence. Typeface: Tiro Devanagari Sanskrit, under the SIL Open Font License. © 2026 ssnsonu13-ai.</p>
+      </div>
+    </footer>
+  </body>
+</html>

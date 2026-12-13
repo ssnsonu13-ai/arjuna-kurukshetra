@@ -3,22 +3,42 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "GANDIVA: Arjuna at Kurukshetra - a third-person archery action game for the browser. Three.js + TypeScript, fully procedural art and audio.",
+  "description": "GANDIVA: Arjuna at Kurukshetra - a third-person archery action game for the browser, and the site around it. Three.js + TypeScript, fully procedural art and audio.",
   "license": "MIT",
+  "homepage": "https://ssnsonu13-ai.github.io/arjuna-kurukshetra/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ssnsonu13-ai/arjuna-kurukshetra.git"
+  },
+  "keywords": [
+    "game",
+    "threejs",
+    "typescript",
+    "webgl",
+    "archery",
+    "mahabharata",
+    "bhagavad-gita",
+    "arjuna",
+    "kurukshetra",
+    "procedural"
+  ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "e2e": "node e2e/smoke.mjs",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "e2e:site": "node e2e/site.mjs",
+    "check": "npm run test && npm run build"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
+    "playwright": "1.63.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

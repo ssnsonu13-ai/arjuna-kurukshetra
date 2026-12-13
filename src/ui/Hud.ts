@@ -1,0 +1,488 @@
+/**
+ * The heads-up display, built from plain DOM over the canvas: vitals, the
+ * arrow belt, the crosshair with its draw ring, objectives and markers,
+ * dialogue, and the cards on which verses of the Gita are shown.
+ */
+import { Vector3 } from 'three';
+import { citation, type Verse } from '../campaign/verses';
+import { TEJAS_MAX } from '../combat/astras';
+import type { Game } from '../core/Game';
+import { clamp, clamp01, formatClock } from '../core/math';
+import { CHAKRA_SVG, el, icon, setRich } from './dom';
+
+interface Toast {
+  node: HTMLElement;
+  t: number;
+}
+
+const RING = 2 * Math.PI * 20;
+/** Two markers closer on the screen than this (pixels) would print their words over one another. */
+const MARKER_CROWD_X = 58;
+const MARKER_CROWD_Y = 30;
+const _v = new Vector3();
+
+export class Hud {
+  readonly root: HTMLElement;
+  /** A verse card is up and waits to be dismissed. */
+  cardUp = false;
+
+  private readonly play: HTMLElement;
+  private readonly objective: HTMLElement;
+  private readonly objText: HTMLElement;
+  private readonly objDetail: HTMLElement;
+  private readonly hint: HTMLElement;
+  private readonly hpFill: HTMLElement;
+  private readonly hpBar: HTMLElement;
+  private readonly tejasFill: HTMLElement;
+  private readonly conchPip: HTMLElement;
+  private readonly slots: HTMLElement;
+  private slotNodes: HTMLElement[] = [];
+  private slotSig = '';
+  private readonly cross: HTMLElement;
+  private readonly crossRing: SVGCircleElement;
+  private readonly crossTicks: SVGLineElement[] = [];
+  private readonly crossHit: SVGGElement;
+  private hitT = 0;
+  private readonly boss: HTMLElement;
+  private readonly bossName: HTMLElement;
+  private readonly bossFill: HTMLElement;
+  private readonly meter: HTMLElement;
+  private readonly meterLabel: HTMLElement;
+  private readonly meterFill: HTMLElement;
+  private readonly sun: HTMLElement;
+  private readonly sunDisc: HTMLElement;
+  private readonly sunText: HTMLElement;
+  private readonly sayBox: HTMLElement;
+  private readonly sayWho: HTMLElement;
+  private readonly sayText: HTMLElement;
+  private readonly promptBox: HTMLElement;
+  private promptText = '';
+  private readonly toastBox: HTMLElement;
+  private readonly toasts: Toast[] = [];
+  private readonly markerBox: HTMLElement;
+  private readonly markerNodes: HTMLElement[] = [];
+  /** Where each marker was last drawn, to keep the words of two markers from overprinting. */
+  private readonly markerSpots: { x: number; y: number; d: number; on: boolean }[] = [];
+  private readonly vignette: HTMLElement;
+  private vig = 0;
+  private readonly fadeNode: HTMLElement;
+  private readonly bars: HTMLElement;
+  private readonly verseCard: HTMLElement;
+  private readonly titleCard: HTMLElement;
+  private scene = false;
+  private lastDraw = -1;
+
+  constructor(parent: HTMLElement, private readonly game: Game) {
+    this.root = el('div', 'hud', '', parent);
+    this.markerBox = el('div', 'markers', '', this.root);
+    this.vignette = el('div', 'vignette', '', this.root);
+    this.bars = el('div', 'bars', '', this.root);
+    el('div', 'bar-top', '', this.bars);
+    el('div', 'bar-bottom', '', this.bars);
+
+    this.play = el('div', 'hud-play', '', this.root);
+
+    // --- objective ---
+    this.objective = el('div', 'objective hidden', '', this.root);
+    const glyph = el('div', 'obj-glyph', '', this.objective);
+    glyph.innerHTML = CHAKRA_SVG;
+    const objBody = el('div', 'obj-body', '', this.objective);
+    this.objText = el('div', 'obj-text', '', objBody);
+    this.objDetail = el('div', 'obj-detail', '', objBody);
+    this.hint = el('div', 'hint hidden', '', this.root);
+
+    // --- vitals ---
+    const vitals = el('div', 'vitals', '', this.play);
+    this.hpBar = el('div', 'vital prana', '', vitals);
+    el('span', 'vital-cap', 'प्राण · Prāṇa', this.hpBar).lang = 'sa';
+    this.hpFill = el('div', 'vital-fill', '', el('div', 'vital-track', '', this.hpBar));
+    const tj = el('div', 'vital tejas', '', vitals);
+    el('span', 'vital-cap', 'तेजस् · Tejas', tj).lang = 'sa';
+    this.tejasFill = el('div', 'vital-fill', '', el('div', 'vital-track', '', tj));
+    this.conchPip = el('div', 'conch-pip', '', vitals);
+    this.conchPip.innerHTML = icon('conch');
+    this.conchPip.title = 'Devadatta, the conch';
+
+    // --- the belt of arrows ---
+    this.slots = el('div', 'slots', '', this.play);
+
+    // --- crosshair ---
+    this.cross = el('div', 'crosshair', '', this.play);
+    this.cross.innerHTML =
+      '<svg viewBox="-40 -40 80 80" aria-hidden="true">' +
+      '<circle class="c-bg" r="20"/>' +
+      `<circle class="c-ring" r="20" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${RING.toFixed(2)}" transform="rotate(-90)"/>` +
+      '<circle class="c-dot" r="1.7"/>' +
+      '<line class="c-tick" x1="0" y1="-30" x2="0" y2="-36"/><line class="c-tick" x1="30" y1="0" x2="36" y2="0"/>' +
+      '<line class="c-tick" x1="0" y1="30" x2="0" y2="36"/><line class="c-tick" x1="-30" y1="0" x2="-36" y2="0"/>' +
+      '<g class="c-hit"><path d="M-13-13-6-6M13-13 6-6M-13 13-6 6M13 13 6 6"/></g>' +
+      '</svg>';
+    this.crossRing = this.cross.querySelector('.c-ring') as SVGCircleElement;
+    this.cross.querySelectorAll('.c-tick').forEach((n) => this.crossTicks.push(n as SVGLineElement));
+    this.crossHit = this.cross.querySelector('.c-hit') as SVGGElement;
+
+    // --- boss, meter, sun ---
+    this.boss = el('div', 'boss hidden', '', this.root);
+    this.bossName = el('div', 'boss-name', '', this.boss);
+    this.bossFill = el('div', 'boss-fill', '', el('div', 'boss-track', '', this.boss));
+    this.meter = el('div', 'meter hidden', '', this.root);
+    this.meterLabel = el('div', 'meter-label', '', this.meter);
+    this.meterFill = el('div', 'meter-fill', '', el('div', 'meter-track', '', this.meter));
+    this.sun = el('div', 'sun hidden', '', this.root);
+    const sky = el('div', 'sun-sky', '', this.sun);
+    this.sunDisc = el('div', 'sun-disc', '', sky);
+    el('div', 'sun-horizon', '', sky);
+    this.sunText = el('div', 'sun-text', '', this.sun);
+
+    // --- speech, prompts, toasts ---
+    this.sayBox = el('div', 'say hidden', '', this.root);
+    this.sayWho = el('div', 'say-who', '', this.sayBox);
+    this.sayText = el('div', 'say-text', '', this.sayBox);
+    this.promptBox = el('button', 'prompt hidden', '', this.root);
+    this.promptBox.addEventListener('click', () => this.game.input.press('act'));
+    this.toastBox = el('div', 'toasts', '', this.root);
+
+    // --- cards ---
+    this.titleCard = el('div', 'chapter-card hidden', '', this.root);
+    this.verseCard = el('div', 'verse hidden', '', this.root);
+    this.verseCard.addEventListener('click', () => this.game.input.press('confirm'));
+    this.fadeNode = el('div', 'fade', '', this.root);
+  }
+
+  // --- whole-HUD state ------------------------------------------------------
+
+  show(on: boolean): void {
+    this.root.classList.toggle('hidden', !on);
+  }
+
+  /** Forget everything a stage put up. */
+  reset(): void {
+    this.setObjective(null);
+    this.setHint(null);
+    this.setBoss(null);
+    this.setMeter(null);
+    this.setSun(null);
+    this.clearSay();
+    this.setVerse(null);
+    this.setTitle(null);
+    this.setScene(false);
+    for (const t of this.toasts) t.node.remove();
+    this.toasts.length = 0;
+    this.vig = 0;
+  }
+
+  /** Story scenes: letterbox bars, and the fighting HUD put away. */
+  setScene(on: boolean): void {
+    this.scene = on;
+    this.bars.classList.toggle('on', on);
+    this.play.classList.toggle('hidden', on);
+    this.objective.classList.toggle('dim', on);
+  }
+
+  /** 0 = clear, 1 = black. */
+  setFade(alpha: number): void {
+    this.fadeNode.style.opacity = String(clamp01(alpha));
+    this.fadeNode.classList.toggle('solid', alpha > 0.98);
+  }
+
+  // --- objective --------------------------------------------------------------
+
+  setObjective(text: string | null, detail = ''): void {
+    this.objective.classList.toggle('hidden', !text);
+    if (!text) return;
+    if (this.objText.dataset.raw !== text) {
+      this.objText.dataset.raw = text;
+      setRich(this.objText, text);
+      // replay the little entrance
+      this.objective.classList.remove('fresh');
+      void this.objective.offsetWidth;
+      this.objective.classList.add('fresh');
+    }
+    this.setDetail(detail);
+  }
+
+  setDetail(detail: string): void {
+    if (this.objDetail.textContent !== detail) this.objDetail.textContent = detail;
+  }
+
+  setHint(text: string | null): void {
+    this.hint.classList.toggle('hidden', !text);
+    if (text && this.hint.dataset.raw !== text) {
+      this.hint.dataset.raw = text;
+      setRich(this.hint, text);
+    }
+  }
+
+  toast(text: string): void {
+    // do not stack the same line
+    if (this.toasts.some((t) => t.node.textContent === text && t.t > 0.6)) return;
+    while (this.toasts.length >= 3) this.toasts.shift()!.node.remove();
+    const node = el('div', 'toast', '', this.toastBox);
+    setRich(node, text);
+    this.toasts.push({ node, t: 2.8 });
+  }
+
+  // --- speech and cards ---------------------------------------------------------
+
+  say(who: string, text: string): void {
+    this.sayBox.classList.remove('hidden');
+    this.sayWho.textContent = who;
+    this.sayWho.classList.toggle('hidden', !who);
+    setRich(this.sayText, text);
+    this.sayBox.classList.remove('fresh');
+    void this.sayBox.offsetWidth;
+    this.sayBox.classList.add('fresh');
+  }
+
+  clearSay(): void {
+    this.sayBox.classList.add('hidden');
+  }
+
+  setVerse(v: Verse | null, hint = ''): void {
+    this.cardUp = v !== null;
+    this.verseCard.classList.toggle('hidden', !v);
+    if (!v) return;
+    this.verseCard.textContent = '';
+    el('div', 'verse-ref', `${citation(v)}  ·  ${v.speaker}`, this.verseCard);
+    const deva = el('div', 'verse-deva', v.deva, this.verseCard);
+    deva.lang = 'sa';
+    const iast = el('div', 'verse-iast', v.iast, this.verseCard);
+    iast.lang = 'sa-Latn';
+    el('div', 'verse-rule', '', this.verseCard);
+    el('div', 'verse-en', v.en, this.verseCard);
+    el('div', 'verse-next', hint, this.verseCard);
+  }
+
+  /** The card that opens a chapter. */
+  setTitle(card: { kicker: string; title: string; deva: string; sub: string } | null): void {
+    this.titleCard.classList.toggle('hidden', !card);
+    if (!card) return;
+    this.titleCard.textContent = '';
+    el('div', 'cc-kicker', card.kicker, this.titleCard);
+    el('div', 'cc-deva', card.deva, this.titleCard).lang = 'sa';
+    el('div', 'cc-title', card.title, this.titleCard);
+    el('div', 'cc-sub', card.sub, this.titleCard);
+  }
+
+  // --- story gauges -----------------------------------------------------------------
+
+  setBoss(name: string | null, deva = ''): void {
+    this.boss.classList.toggle('hidden', !name);
+    if (!name) return;
+    this.bossName.textContent = '';
+    el('span', 'boss-latin', name, this.bossName);
+    if (deva) el('span', 'boss-deva', deva, this.bossName).lang = 'sa';
+  }
+
+  setBossFrac(frac: number): void {
+    this.bossFill.style.transform = `scaleX(${clamp01(frac).toFixed(3)})`;
+  }
+
+  setMeter(label: string | null, frac = 0): void {
+    this.meter.classList.toggle('hidden', !label);
+    if (!label) return;
+    if (this.meterLabel.textContent !== label) this.meterLabel.textContent = label;
+    this.meterFill.style.transform = `scaleX(${clamp01(frac).toFixed(3)})`;
+  }
+
+  /** The day's light: `frac` 1 = hours left, 0 = sunset. */
+  setSun(frac: number | null, seconds = 0): void {
+    this.sun.classList.toggle('hidden', frac === null);
+    if (frac === null) return;
+    const f = clamp01(frac);
+    this.sunDisc.style.transform = `translate(${((1 - f) * 108).toFixed(1)}px, ${((1 - f) * (1 - f) * 26).toFixed(1)}px)`;
+    this.sun.classList.toggle('late', f < 0.25);
+    const text = `${formatClock(seconds)} to sunset`;
+    if (this.sunText.textContent !== text) this.sunText.textContent = text;
+  }
+
+  // --- feedback ------------------------------------------------------------------------
+
+  hitMarker(kind: 'hit' | 'crit' | 'kill' | 'block'): void {
+    this.crossHit.setAttribute('class', `c-hit show ${kind}`);
+    this.hitT = kind === 'kill' ? 0.3 : 0.16;
+  }
+
+  damage(amount: number): void {
+    this.vig = Math.min(1, this.vig + 0.25 + amount * 0.02);
+  }
+
+  // --- per frame ------------------------------------------------------------------------
+
+  update(dt: number): void {
+    const game = this.game;
+    const p = game.player;
+
+    // vitals
+    const hp = clamp01(p.hp / p.maxHp);
+    this.hpFill.style.transform = `scaleX(${hp.toFixed(3)})`;
+    this.hpBar.classList.toggle('low', hp < 0.3);
+    this.tejasFill.style.transform = `scaleX(${clamp01(p.tejas / TEJAS_MAX).toFixed(3)})`;
+    this.conchPip.classList.toggle('ready', p.conchCooldown <= 0 && game.rules.conch);
+    this.conchPip.classList.toggle('hidden', !game.rules.conch);
+
+    // arrow belt
+    const sig = game.rules.astras ? p.slots.map((s) => s.id).join(',') : '';
+    if (sig !== this.slotSig) this.buildSlots(sig);
+    for (let i = 0; i < this.slotNodes.length; i++) {
+      const node = this.slotNodes[i]!;
+      const idx = i - 1;
+      node.classList.toggle('selected', p.slot === idx);
+      if (idx >= 0) node.classList.toggle('poor', p.tejas < (p.slots[idx]?.cost ?? 0));
+    }
+
+    // crosshair
+    const aiming = game.controlsLive && !p.frozen && p.alive && !this.scene && game.rules.shoot && !p.bowDropped;
+    this.cross.classList.toggle('hidden', !aiming);
+    if (aiming) {
+      const d = p.draw;
+      if (d !== this.lastDraw) {
+        this.lastDraw = d;
+        this.crossRing.setAttribute('stroke-dashoffset', (RING * (1 - d)).toFixed(2));
+        const g = 30 - 14 * d;
+        this.crossTicks[0]?.setAttribute('transform', `translate(0 ${30 - g})`);
+        this.crossTicks[1]?.setAttribute('transform', `translate(${g - 30} 0)`);
+        this.crossTicks[2]?.setAttribute('transform', `translate(0 ${g - 30})`);
+        this.crossTicks[3]?.setAttribute('transform', `translate(${30 - g} 0)`);
+      }
+      this.cross.classList.toggle('full', d >= 0.999);
+      this.cross.classList.toggle('drawing', p.drawing);
+      this.cross.classList.toggle('on-foe', p.aimTarget !== null);
+      const astra = p.slots[p.slot];
+      this.cross.style.setProperty('--astra', astra ? astra.color : '#ffffff');
+      this.cross.classList.toggle('astra', astra !== undefined);
+    }
+    if (this.hitT > 0) {
+      this.hitT -= dt;
+      if (this.hitT <= 0) this.crossHit.setAttribute('class', 'c-hit');
+    }
+
+    // prompt
+    const pr = game.prompt;
+    const text = pr && game.controlsLive ? pr.text : '';
+    if (text !== this.promptText) {
+      this.promptText = text;
+      this.promptBox.classList.toggle('hidden', !text);
+      if (text) setRich(this.promptBox, game.input.touch ? text : `[F] ${text}`);
+    }
+
+    // toasts
+    for (let i = this.toasts.length - 1; i >= 0; i--) {
+      const t = this.toasts[i]!;
+      t.t -= dt;
+      if (t.t <= 0.4) t.node.classList.add('out');
+      if (t.t <= 0) {
+        t.node.remove();
+        this.toasts.splice(i, 1);
+      }
+    }
+
+    // the red at the edge of sight
+    this.vig = Math.max(0, this.vig - dt * 1.4);
+    const low = p.alive && hp < 0.3 ? 0.22 + 0.12 * Math.sin(game.time * 6) : 0;
+    const dead = p.alive ? 0 : 0.75;
+    this.vignette.style.opacity = Math.max(this.vig, low, dead).toFixed(3);
+
+    this.updateMarkers();
+  }
+
+  private buildSlots(sig: string): void {
+    this.slotSig = sig;
+    this.slots.textContent = '';
+    this.slotNodes = [];
+    const p = this.game.player;
+    if (!sig) return;
+    const add = (key: string, name: string, cost: string, glyph: string, color: string, pick: () => void): void => {
+      const b = el('button', 'slot', '', this.slots);
+      b.style.setProperty('--tint', color);
+      el('span', 'slot-key', key, b);
+      const g = el('span', 'slot-icon', '', b);
+      g.innerHTML = icon(glyph);
+      el('span', 'slot-name', name, b);
+      if (cost) el('span', 'slot-cost', cost, b);
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        pick();
+        b.blur();
+      });
+      this.slotNodes.push(b);
+    };
+    add('Q', 'Arrow', '', 'arrow', '#f3ead6', () => p.select(null));
+    p.slots.forEach((s, i) => {
+      add(String(i + 1), s.name, String(s.cost), s.id, s.color, () => p.select(p.astra === s.id ? null : s.id));
+    });
+  }
+
+  /** Place a glyph over each objective marker, or pin it to the screen edge when it is out of view. */
+  private updateMarkers(): void {
+    const game = this.game;
+    const list = game.markers.list;
+    const cam = game.camera;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const padX = 46;
+    const padTop = 96;
+    const padBottom = 150;
+    while (this.markerNodes.length < list.length) {
+      const n = el('div', 'marker', '', this.markerBox);
+      const g = el('div', 'm-glyph', '', n);
+      g.innerHTML = CHAKRA_SVG;
+      el('div', 'm-label', '', n);
+      el('div', 'm-dist', '', n);
+      this.markerNodes.push(n);
+      this.markerSpots.push({ x: 0, y: 0, d: 0, on: false });
+    }
+    const spots = this.markerSpots;
+    for (let i = 0; i < this.markerNodes.length; i++) {
+      const node = this.markerNodes[i]!;
+      const spot = spots[i]!;
+      const m = list[i];
+      spot.on = false;
+      if (!m || !game.hudLive) {
+        node.classList.add('hidden');
+        continue;
+      }
+      _v.set(m.x, m.y + m.lift, m.z).applyMatrix4(cam.matrixWorldInverse);
+      // camera space: +X is to the right, and the camera looks down -Z
+      const behind = _v.z > -0.1;
+      const right = _v.x >= 0;
+      _v.applyMatrix4(cam.projectionMatrix);
+      let sx = (_v.x * 0.5 + 0.5) * w;
+      let sy = (-_v.y * 0.5 + 0.5) * h;
+      if (behind) {
+        // pin it to the side it lies on
+        sx = right ? w - padX : padX;
+        sy = h * 0.5;
+      }
+      const cx = clamp(sx, padX, w - padX);
+      const cy = clamp(sy, padTop, h - padBottom);
+      const off = behind || cx !== sx || cy !== sy;
+      node.classList.remove('hidden');
+      node.classList.toggle('off', off);
+      node.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
+      const label = node.children[1] as HTMLElement;
+      const dist = node.children[2] as HTMLElement;
+      if (label.textContent !== m.label) label.textContent = m.label;
+      const d = Math.hypot(m.x - game.player.x, m.z - game.player.z);
+      const dt = d < 6 ? '' : `${Math.round(d)} m`;
+      if (dist.textContent !== dt) dist.textContent = dt;
+      spot.x = cx;
+      spot.y = cy;
+      spot.d = d;
+      spot.on = true;
+    }
+    // Where two markers fall on the same patch of the screen, only the nearer keeps its words.
+    for (let i = 0; i < spots.length; i++) {
+      const a = spots[i]!;
+      if (!a.on) continue;
+      let crowded = false;
+      for (let j = 0; j < spots.length && !crowded; j++) {
+        const b = spots[j]!;
+        if (j === i || !b.on) continue;
+        const nearer = b.d < a.d || (b.d === a.d && j < i);
+        crowded = nearer && Math.abs(a.x - b.x) < MARKER_CROWD_X && Math.abs(a.y - b.y) < MARKER_CROWD_Y;
+      }
+      this.markerNodes[i]!.classList.toggle('crowded', crowded);
+    }
+  }
+}

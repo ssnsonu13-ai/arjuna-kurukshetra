@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ssnsonu13-ai.github.io/arjuna-kurukshetra/sitemap.xml

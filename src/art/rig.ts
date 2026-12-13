@@ -1,0 +1,290 @@
+/**
+ * Hero figures. Soldiers are drawn by instancing (soldiers.ts); the handful of
+ * named heroes each get their own meshes, driven by the same skeleton, plus a
+ * bow whose string and nocked arrow follow the draw.
+ */
+import {
+  CylinderGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Vector3,
+  type BufferGeometry,
+  type Object3D,
+} from 'three';
+import { clamp, lerp } from '../core/math';
+import { buildFigure, type Look } from './figures';
+import { BODY, BODY_PART_COUNT, P, Pose, makeMatrices, solveSkeleton } from './skeleton';
+import { arrowGeometry, bowGeometry, type BowStyle } from './weapons';
+
+/** One material for every painted (vertex-coloured) model in the game. */
+export const PAINT = new MeshLambertMaterial({ vertexColors: true });
+const STRING_MAT = new MeshBasicMaterial({ color: 0xf4ecd8 });
+
+interface Attachment {
+  obj: Object3D;
+  part: number;
+  local: Matrix4;
+}
+
+export class HeroRig {
+  readonly group = new Group();
+  /** The pose that is drawn. Animation code blends into it. */
+  readonly pose = new Pose();
+  /** Scratch pose for animation code to build a target in. */
+  readonly scratch = new Pose();
+  readonly m = makeMatrices();
+  x = 0;
+  y = 0;
+  z = 0;
+  yaw = 0;
+  readonly scale: number;
+  private readonly meshes: Mesh[] = [];
+  private readonly attachments: Attachment[] = [];
+
+  constructor(look: Look, scale = 1, shadows = true) {
+    this.scale = scale;
+    const geos = buildFigure(look);
+    for (let i = 0; i < BODY_PART_COUNT; i++) {
+      const mesh = new Mesh(geos[i], PAINT);
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = shadows;
+      this.meshes.push(mesh);
+      this.group.add(mesh);
+    }
+  }
+
+  /** Replace the geometry of one body part for good. */
+  setPart(index: number, geometry: BufferGeometry): void {
+    const mesh = this.meshes[index];
+    if (!mesh) return;
+    mesh.geometry.dispose();
+    mesh.geometry = geometry;
+  }
+
+  /**
+   * Put a different geometry on a body part and hand back the one it wore, which
+   * the caller keeps (the diadem falls on the seventeenth day, and is worn again
+   * when an earlier day is replayed).
+   */
+  swapPart(index: number, geometry: BufferGeometry): BufferGeometry | null {
+    const mesh = this.meshes[index];
+    if (!mesh) return null;
+    const old = mesh.geometry;
+    mesh.geometry = geometry;
+    return old;
+  }
+
+  /** Rigidly attach an object to a body part (or to a hand). */
+  attach(obj: Object3D, part: number, local: Matrix4 = new Matrix4()): void {
+    obj.matrixAutoUpdate = false;
+    this.attachments.push({ obj, part, local });
+    this.group.add(obj);
+  }
+
+  setPosition(x: number, y: number, z: number, yaw: number): void {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.yaw = yaw;
+  }
+
+  /** Turn the current pose into matrices and move the meshes. */
+  solve(): void {
+    solveSkeleton(this.pose, this.x, this.y, this.z, this.yaw, this.scale, this.m);
+    for (let i = 0; i < BODY_PART_COUNT; i++) {
+      const mesh = this.meshes[i]!;
+      mesh.matrix.copy(this.m[i]!);
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+    for (const a of this.attachments) {
+      a.obj.matrix.multiplyMatrices(this.m[a.part]!, a.local);
+      a.obj.matrixWorldNeedsUpdate = true;
+    }
+  }
+
+  partPosition(part: number, out: Vector3): Vector3 {
+    const e = this.m[part]!.elements;
+    return out.set(e[12], e[13], e[14]);
+  }
+
+  set visible(v: boolean) {
+    this.group.visible = v;
+  }
+
+  get visible(): boolean {
+    return this.group.visible;
+  }
+}
+
+/** How far the string travels from brace to full draw, metres. */
+export const PULL_MAX = 0.52;
+
+const _a = new Vector3();
+const _b = new Vector3();
+const _d = new Vector3();
+const _yAxis = new Vector3(0, 1, 0);
+const _side = new Vector3();
+
+/** Stretch a unit cylinder (height 1 along Y) between two points given in its parent's space. */
+function stretch(mesh: Mesh, ax: number, ay: number, az: number, bx: number, by: number, bz: number, thick: number): void {
+  _a.set(ax, ay, az);
+  _b.set(bx, by, bz);
+  _d.subVectors(_b, _a);
+  const len = Math.max(1e-5, _d.length());
+  _d.multiplyScalar(1 / len);
+  mesh.quaternion.setFromUnitVectors(_yAxis, _d);
+  mesh.position.addVectors(_a, _b).multiplyScalar(0.5);
+  mesh.scale.set(thick, len, thick);
+}
+
+export class Bow {
+  readonly group = new Group();
+  readonly style: BowStyle;
+  private readonly limbs: Mesh;
+  private readonly sTop: Mesh;
+  private readonly sBot: Mesh;
+  private readonly arrow: Mesh;
+
+  constructor(style: BowStyle, shadows = true) {
+    this.style = style;
+    this.group.matrixAutoUpdate = false;
+    this.limbs = new Mesh(bowGeometry(style), PAINT);
+    this.limbs.castShadow = shadows;
+    const strand = new CylinderGeometry(1, 1, 1, 4, 1);
+    this.sTop = new Mesh(strand, STRING_MAT);
+    this.sBot = new Mesh(strand, STRING_MAT);
+    this.arrow = new Mesh(arrowGeometry(), PAINT);
+    this.arrow.visible = false;
+    this.group.add(this.limbs, this.sTop, this.sBot, this.arrow);
+    this.setDraw(0, false);
+  }
+
+  /**
+   * Put the bow in the world.
+   * @param pos the grip
+   * @param forward unit vector the belly faces (the way the arrow flies)
+   * @param up unit vector along the upper limb, perpendicular to `forward`
+   */
+  place(pos: Vector3, forward: Vector3, up: Vector3, scale: number): void {
+    _side.crossVectors(up, forward);
+    const e = this.group.matrix.elements;
+    e[0] = _side.x * scale;
+    e[1] = _side.y * scale;
+    e[2] = _side.z * scale;
+    e[3] = 0;
+    e[4] = up.x * scale;
+    e[5] = up.y * scale;
+    e[6] = up.z * scale;
+    e[7] = 0;
+    e[8] = forward.x * scale;
+    e[9] = forward.y * scale;
+    e[10] = forward.z * scale;
+    e[11] = 0;
+    e[12] = pos.x;
+    e[13] = pos.y;
+    e[14] = pos.z;
+    e[15] = 1;
+    this.group.matrixWorldNeedsUpdate = true;
+  }
+
+  /** @param pull metres the nock is drawn back from brace */
+  setDraw(pull: number, showArrow: boolean): void {
+    const k = pull / PULL_MAX;
+    // Fake the bend of the limbs: the tips come in and back as the string is drawn.
+    const sy = 1 - 0.09 * k;
+    const sz = 1 + 1.1 * k;
+    this.limbs.scale.set(1, sy, sz);
+    const tipY = this.style.half * sy;
+    const tipZ = -this.style.brace * sz;
+    const nockZ = -this.style.brace - pull;
+    stretch(this.sTop, 0, tipY, tipZ, 0, 0, nockZ, 0.0045);
+    stretch(this.sBot, 0, -tipY, tipZ, 0, 0, nockZ, 0.0045);
+    this.arrow.visible = showArrow;
+    this.arrow.position.set(0, 0, nockZ);
+  }
+
+  set visible(v: boolean) {
+    this.group.visible = v;
+  }
+}
+
+const _hl = new Vector3();
+const _hr = new Vector3();
+const _fwd = new Vector3();
+const _up = new Vector3();
+const _aimUp = new Vector3();
+const _anchor = new Vector3();
+const _grip = new Vector3();
+const _shoulder = new Vector3();
+const _v = new Vector3();
+const _nock = new Vector3();
+
+/**
+ * Solve a hero's pose and place the bow in the bow hand.
+ *
+ * With `k` = 0 the bow simply rides in the left fist. As `k` rises to 1 the
+ * figure turns side-on, the bow arm reaches along `dir`, and the string hand
+ * is carried back to the cheek by `draw` (0..1); both arms are placed by
+ * reach-solving so the arrow really does lie along the line of the shot.
+ *
+ * The rig's `pose` must already hold the base (legs, stance) pose.
+ */
+export function solveArcher(rig: HeroRig, bow: Bow, dir: Vector3, draw: number, k: number): void {
+  const p = rig.pose;
+  const s = rig.scale;
+  const aiming = k > 0.001;
+  if (aiming) {
+    const pitch = Math.asin(clamp(dir.y, -1, 1));
+    p.torsoYaw = lerp(p.torsoYaw, -1.2, k);
+    p.headYaw = lerp(p.headYaw, 1.12, k);
+    p.torsoRoll = lerp(p.torsoRoll, pitch * 0.5, k);
+    p.torsoPitch = lerp(p.torsoPitch, 0, k);
+    p.headPitch = lerp(p.headPitch, -pitch * 0.55, k);
+  }
+  p.ikL = false;
+  p.ikR = false;
+  rig.solve();
+
+  const hm = rig.m[P.HandL]!.elements;
+  _hl.set(hm[12], hm[13], hm[14]);
+  _fwd.set(hm[8], hm[9], hm[10]).normalize();
+  _up.set(hm[4], hm[5], hm[6]).normalize();
+
+  if (aiming) {
+    rig.partPosition(P.HandR, _hr);
+    // The nock comes back to the right cheek at full draw.
+    _anchor.set(-0.105, 0.085, 0.02).applyMatrix4(rig.m[P.Head]!);
+    _grip.copy(_anchor).addScaledVector(dir, (bow.style.brace + PULL_MAX) * s);
+    _shoulder.set(BODY.shoulderX, BODY.shoulderY, 0).applyMatrix4(rig.m[P.Torso]!);
+    _v.subVectors(_grip, _shoulder);
+    const reach = (BODY.upperArm + BODY.lowerArm - 0.006) * s;
+    const d = _v.length();
+    if (d > reach) _grip.copy(_shoulder).addScaledVector(_v, reach / d);
+    _hl.lerp(_grip, k);
+    p.ikL = true;
+    p.lTarget.copy(_hl);
+    p.lPole.set(0, -1, 0);
+    _nock.copy(_hl).addScaledVector(dir, -(bow.style.brace + PULL_MAX * draw) * s);
+    _hr.lerp(_nock, k);
+    p.ikR = true;
+    p.rTarget.copy(_hr);
+    p.rPole.set(-dir.x, 0.45, -dir.z);
+    rig.solve();
+    p.ikL = false;
+    p.ikR = false;
+
+    _aimUp.set(0, 1, 0).addScaledVector(dir, -dir.y);
+    if (_aimUp.lengthSq() < 1e-6) _aimUp.set(-Math.sin(rig.yaw), 0, -Math.cos(rig.yaw));
+    _aimUp.normalize();
+    _fwd.lerp(dir, k).normalize();
+    _up.lerp(_aimUp, k);
+    _up.addScaledVector(_fwd, -_up.dot(_fwd));
+    if (_up.lengthSq() < 1e-6) _up.copy(_aimUp);
+    _up.normalize();
+  }
+  bow.place(_hl, _fwd, _up, s);
+  bow.setDraw(aiming ? PULL_MAX * draw * k : 0, aiming && k > 0.5);
+}

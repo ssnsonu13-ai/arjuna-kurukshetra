@@ -5,3 +5,7 @@ dist/
 .vite/
 coverage/
 e2e/out/
+.cache/
+__pycache__/
+# the video, thumbnail and posting text for the game are made outside the repository
+media-kit/
