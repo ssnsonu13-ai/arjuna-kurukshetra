@@ -182,7 +182,8 @@ async function screen(browser, base, s) {
         const w = Number(img.getAttribute('width'));
         const h = Number(img.getAttribute('height'));
         if (!w || !h) out.push(`${name}: no width and height, so the page jumps when it arrives`);
-        else if (Math.abs(w / h - img.naturalWidth / img.naturalHeight) > 0.01) out.push(`${name}: says ${w}x${h}, is ${img.naturalWidth}x${img.naturalHeight}`);
+        // the natural size is reported in whole CSS pixels, so allow for one pixel of rounding
+        else if (Math.abs(img.naturalHeight - (img.naturalWidth * h) / w) > 1) out.push(`${name}: says ${w}x${h}, is ${img.naturalWidth}x${img.naturalHeight}`);
         if (!img.alt.trim()) out.push(`${name}: no description`);
         const shown = img.getBoundingClientRect().width * window.devicePixelRatio;
         if (img.naturalWidth < shown * 0.66) out.push(`${name}: ${img.naturalWidth}px wide, shown at ${Math.round(shown)}px: blurred`);
@@ -280,13 +281,13 @@ async function once(browser, base) {
           await route.continue();
         });
         await page.addInitScript(() => {
-          window.__shift = 0;
-          try {
+          // only Chromium measures layout shift; elsewhere the positions sampled below are the evidence
+          window.__shift = null;
+          if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('layout-shift')) {
+            window.__shift = 0;
             new PerformanceObserver((list) => {
               for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shift += e.value;
             }).observe({ type: 'layout-shift', buffered: true });
-          } catch {
-            window.__shift = null;
           }
           window.__seen = [];
           const watch = ['h1', 'a.btn', '.entry figure', '.counts', '#game'];

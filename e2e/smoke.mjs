@@ -179,6 +179,8 @@ async function desktop(browser, base) {
     equal((await g.snap()).screen, 'settings', 'screen');
     await g.shot('desktop-settings');
     await g.page.keyboard.press('Escape');
+    // the key is acted on in the game's next frame
+    await g.page.waitForFunction(() => window.__gandiva.snapshot().screen === 'title', null, { timeout: 5_000 }).catch(() => undefined);
     equal((await g.snap()).screen, 'title', 'Escape returns to the title');
 
     await g.click('Chapters');
