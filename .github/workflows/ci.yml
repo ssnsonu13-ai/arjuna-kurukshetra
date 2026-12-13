@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Types, rules, build, and both browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Rules (unit tests)
+        run: npm test
+      - name: Build
+        run: npx vite build
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: The game, played through in a browser
+        run: npm run e2e
+      - name: The home page, on five screen sizes
+        run: npm run e2e:site
+
+  other-browsers:
+    name: Home page in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - name: Install the test browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: The home page, on five screen sizes
+        run: npm run e2e:site
+        env:
+          BROWSER: ${{ matrix.browser }}
+
+  sources:
+    name: Quotations against their sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verses, quotations and the home page
+        run: python3 scripts/check_sources.py
+      - name: The cut-down Devanagari face still sets the home page
+        run: |
+          python3 -m pip install --quiet fonttools brotli uharfbuzz
+          python3 scripts/subset_site_font.py --check
