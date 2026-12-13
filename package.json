@@ -1,0 +1,29 @@
+{
+  "name": "arjuna-kurukshetra",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GANDIVA: Arjuna at Kurukshetra - a third-person archery action game for the browser. Three.js + TypeScript, fully procedural art and audio.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node e2e/smoke.mjs",
+    "check": "npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
