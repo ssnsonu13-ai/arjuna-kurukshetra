@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = resolve(ROOT, 'dist');
@@ -27,6 +28,10 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/** Text is sent compressed to a browser that takes it so, as GitHub Pages sends it: what a test weighs is then what a visitor fetches. */
+const SQUEEZED = new Set(['.html', '.js', '.css', '.svg', '.json', '.txt', '.xml', '.webmanifest']);
+const squeezed = new Map();
+
 /** Serve dist/ under MOUNT on a free port. */
 export async function serveDist() {
   await readFile(resolve(DIST, 'index.html')).catch(() => {
@@ -45,13 +50,34 @@ export async function serveDist() {
       res.writeHead(403).end('forbidden');
       return;
     }
+    let body;
     try {
-      const body = await readFile(file);
-      res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-      res.end(body);
+      body = await readFile(file);
     } catch {
       res.writeHead(404).end('not found');
+      return;
     }
+    const head = { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+    // A browser asks for video a piece at a time, and GitHub Pages answers such requests. So does this.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range && (range[1] !== '' || range[2] !== '')) {
+      const start = range[1] === '' ? Math.max(0, body.length - Number(range[2])) : Number(range[1]);
+      const end = range[1] === '' || range[2] === '' ? body.length - 1 : Math.min(Number(range[2]), body.length - 1);
+      if (start > end || start >= body.length) {
+        res.writeHead(416, { 'content-range': `bytes */${body.length}` }).end();
+        return;
+      }
+      res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': end - start + 1 });
+      res.end(body.subarray(start, end + 1));
+      return;
+    }
+    if (SQUEEZED.has(extname(file)) && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+      if (!squeezed.has(file)) squeezed.set(file, gzipSync(body));
+      body = squeezed.get(file);
+      Object.assign(head, { 'content-encoding': 'gzip', vary: 'accept-encoding' });
+    }
+    res.writeHead(200, { ...head, 'content-length': body.length });
+    res.end(body);
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address();

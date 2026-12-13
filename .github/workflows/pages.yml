@@ -81,7 +81,7 @@ jobs:
           done
           echo "After six minutes $SITE is still not serving the page that was built" >&2
           exit 1
-      - name: The published home page, on five screen sizes
+      - name: The published home page, on six screen sizes
         run: npm run e2e:site
         env:
           BASE_URL: ${{ env.SITE }}

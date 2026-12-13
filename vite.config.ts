@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL('.', import.meta.url));
  * them jump; a font that is part of the page cannot arrive late.
  *
  * And the page asks the browser to fetch the game's files when it has nothing else to do, so that
- * "Play it" opens the game without a wait. Their names carry a hash and are only known here.
+ * "Play now" opens the game without a wait. Their names carry a hash and are only known here.
  */
 function homePage(): Plugin[] {
   const fontUrl = /url\((["']?)\/fonts\/(tiro-[a-z-]+\.woff2)\1\)/g;
@@ -65,6 +65,9 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
+    // Small pictures stay files of their own. Written into the page, they would be fetched by everyone
+    // who opens it, including the many who never scroll as far as the pictures.
+    assetsInlineLimit: 0,
     rolldownOptions: {
       // Two pages: the home page at the root, and the game itself under play/.
       input: { home: 'index.html', play: 'play/index.html' },

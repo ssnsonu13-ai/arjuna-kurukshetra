@@ -18,8 +18,11 @@ Five things are checked. Nothing else is: see "What this does not prove" in docs
     or in the game's own English for a verse.
  4. The table of verses in docs/SOURCES.md must list exactly the verses the game holds.
  5. The home page, index.html, must say what the game says: its quotations must stand in the
-    sections it cites, its verse must be the game's letter for letter, its chapters, stages and
-    astras must carry the game's names, and the numbers it gives must be the ones counted here.
+    sections it cites, its verses must be the game's letter for letter, its chapters, stages and
+    astras must carry the game's names, costs and descriptions, what it tells of the warriors
+    outside quotation marks must be the game's own words, the days it marks must be the days of
+    the chapters, the trailer must be as long as it says, and the numbers it gives must be the
+    ones counted here.
 
 Only the Python standard library is used.
 """
@@ -30,6 +33,7 @@ import hashlib
 import html
 import json
 import re
+import struct
 import sys
 import unicodedata
 import urllib.request
@@ -43,6 +47,7 @@ SOURCES_MD = ROOT / 'docs' / 'SOURCES.md'
 META_TS = ROOT / 'src' / 'campaign' / 'meta.ts'
 CHAPTER_TS = [ROOT / 'src' / 'campaign' / f'ch{n}.ts' for n in range(1, 6)]
 HOME_HTML = ROOT / 'index.html'
+MEDIA = ROOT / 'public' / 'media'
 
 GITENBERG = 'https://raw.githubusercontent.com/GITenberg/'
 # name in the cache -> (where it comes from, sha256 of the copy this repository was last checked against)
@@ -469,6 +474,47 @@ def text_of(markup: str) -> str:
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', markup))).strip()
 
 
+ORDINALS = ('first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth '
+            'fifteenth sixteenth seventeenth eighteenth').split()
+
+
+def common_spelling(deva: str) -> str:
+    """A Sanskrit name as English usually spells it: kṛṣṇa becomes krishna, bhīṣma becomes bhishma."""
+    iast = to_iast(deva).replace('ṛ', 'ri').replace('ṣ', 'sh').replace('ś', 'sh')
+    return ''.join(c for c in unicodedata.normalize('NFD', iast) if not unicodedata.combining(c))
+
+
+def mp4_seconds(path: Path) -> float:
+    """How long an MP4 file plays, read from its movie header."""
+    data = path.read_bytes()
+
+    def boxes(start: int, end: int):
+        i = start
+        while i + 8 <= end:
+            size, kind = struct.unpack('>I4s', data[i:i + 8])
+            head = 8
+            if size == 1:
+                size, head = struct.unpack('>Q', data[i + 8:i + 16])[0], 16
+            elif size == 0:
+                size = end - i
+            if size < head:
+                break
+            yield kind, i + head, i + size
+            i += size
+
+    for kind, a, b in boxes(0, len(data)):
+        if kind != b'moov':
+            continue
+        for inner, c, _d in boxes(a, b):
+            if inner == b'mvhd':
+                if data[c] == 1:
+                    scale, length = struct.unpack('>IQ', data[c + 20:c + 32])
+                else:
+                    scale, length = struct.unpack('>II', data[c + 12:c + 20])
+                return length / scale
+    raise ValueError(f'{path.name}: no movie header found')
+
+
 def check_home_page(report: Report, sections: dict[tuple[int, int], str], verses: list[dict]) -> None:
     page = HOME_HTML.read_text(encoding='utf-8')
     body = page[page.index('<body'):]
@@ -554,12 +600,80 @@ def check_home_page(report: Report, sections: dict[tuple[int, int], str], verses
         else:
             report.ok(f"chapter {c['numeral']}, {c['title']}: day, names, summary, stages and book are the game's own")
 
-    astras = re.findall(r"\n    name: '([^']+)',", ASTRAS_TS.read_text(encoding='utf-8'))
-    listed = [text_of(a) for a in re.findall(r'<li><span lang="sa-Latn">(.*?)</span>', (re.search(r'<ul class="astras">(.*?)</ul>', body, re.S) or [None, ''])[1])]
-    if listed != astras:
-        report.fail(f'the page lists the astras as {listed}; the game has {astras}')
+    # its astras: each card must give the game's name, Devanagari, gloss and effect, the chapter that
+    # brings the weapon, and what it costs
+    astras = []
+    for m in re.finditer(r"\{\s*id: '\w+',(.*?)\n  \},", ASTRAS_TS.read_text(encoding='utf-8'), re.S):
+        fields = {k: ts_string(val) for k, val in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", m.group(1))}
+        numbers = dict(re.findall(r'(\w+): (\d+),', m.group(1)))
+        astras.append({**fields, 'cost': int(numbers['cost']), 'unlock': int(numbers['unlock'])})
+    if not astras:
+        report.fail('no astras could be read from src/combat/astras.ts')
+    listing = (re.search(r'<ul class="astras">(.*?)</ul>', body, re.S) or [None, ''])[1]
+    cards = re.findall(
+        r'<li><span lang="sa-Latn">(.*?)</span><span class="dv" lang="sa">(.*?)</span>.*?<p class="gloss">(.*?)</p>\s*'
+        r'<p class="does">(.*?)</p>\s*<p class="label">(.*?)</p>\s*</li>', listing, re.S)
+    if len(cards) != len(astras):
+        report.fail(f'the page lists {len(cards)} astras; the game has {len(astras)}')
+    for a, card in zip(astras, cards):
+        got = dict(zip(('name', 'Devanagari', 'gloss', 'effect', 'chapter and cost'), (text_of(part) for part in card)))
+        opens = chapters[a['unlock']]['numeral'] if a['unlock'] < len(chapters) else '?'
+        want = {'name': a['name'], 'Devanagari': a['deva'], 'gloss': a['gloss'], 'effect': a['effect'],
+                'chapter and cost': f"From chapter {opens} · {a['cost']} tejas"}
+        wrong = [f'{k} ({got[k]!r}, the game has {want[k]!r})' for k in want if got[k] != want[k]]
+        if wrong:
+            report.fail(f"the astra {a['name']} on the page differs from the game's in its " + '; '.join(wrong))
+        else:
+            report.ok(f"{a['name']}: name, Devanagari, gloss, effect, chapter and cost are the game's own")
+
+    # its warriors: what stands outside quotation marks must be the game's own telling, word for word;
+    # each name in Devanagari must spell the name beside it; and each day named must be a chapter's day
+    spoken = [re.sub(r'\s+', ' ', lit) for path in (CODEX_TS, *CHAPTER_TS) for lit in ts_literals(path.read_text(encoding='utf-8'))]
+    told = [text_of(passage) for passage in re.findall(r'<p data-told>(.*?)</p>', body, re.S)]
+    if not told:
+        report.fail("no passage on the page is marked as the game's own telling: has the way they are written changed?")
+    for passage in told:
+        # a card may open in the middle of one of the game's sentences, and so with a capital of its own
+        if any(form in line for line in spoken for form in (passage, passage[:1].lower() + passage[1:])):
+            report.ok(f"“{passage[:48]}…” is the game's own telling")
+        else:
+            report.fail(f"the page gives “{passage[:70]}…” as the game's own telling, and the game does not say it")
+    cast = (re.search(r'<ul class="cast[^"]*">(.*?)</ul>', body, re.S) or [None, ''])[1]
+    names = re.findall(r'<p class="label">(.*?)</p>\s*<h3>(.*?)<span lang="sa">(.*?)</span></h3>', cast, re.S)
+    if len(names) != len(told):
+        report.fail(f'the page shows {len(names)} warriors with a name and {len(told)} with a telling')
+    days = {c['day'] for c in chapters}
+    for kicker, name, deva in names:
+        kicker, name, deva = text_of(kicker), text_of(name), text_of(deva)
+        if common_spelling(deva) != name.lower():
+            report.fail(f'{name} is written {deva} on the page, which reads {common_spelling(deva)}')
+        elif kicker.endswith(' day') and kicker not in days:
+            report.fail(f'{name} is placed on "{kicker}", which is not the day of any chapter')
+        else:
+            report.ok(f'{name} {deva}, {kicker}')
+
+    # the days it marks on its line of eighteen are the days of the chapters
+    marks = re.findall(r'<span(?: class="(on)")?>(\d*)</span>', (re.search(r'<div class="days"[^>]*>(.*?)</div>', body, re.S) or [None, ''])[1])
+    marked = [int(n) for on, n in marks if on]
+    played = [ORDINALS.index(c['day'].split()[1]) + 1 for c in chapters if c['day'].split()[1] in ORDINALS]
+    if len(marks) != 18 or marked != played or any((on == '') != (n == '') for on, n in marks):
+        report.fail(f'the line of days has {len(marks)} marks and picks out {marked}; the chapters are fought on days {played} of 18')
     else:
-        report.ok(f'the {len(astras)} astras carry the names the game gives them')
+        report.ok(f'the line of eighteen days picks out {marked}')
+
+    # the trailer is as long as the page says
+    said = re.search(r'Play the trailer · (\d+) seconds', text_of(body))
+    in_head = re.search(r'"duration": "PT(\d+)S"', page)
+    for film in ('trailer-l.mp4', 'trailer-p.mp4'):
+        try:
+            length = mp4_seconds(MEDIA / film)
+        except (OSError, ValueError, struct.error) as err:
+            report.fail(f'public/media/{film}: {err}')
+            continue
+        if not said or not in_head or int(said.group(1)) != round(length) or int(in_head.group(1)) != round(length):
+            report.fail(f'{film} plays for {length:.1f} s; the page says {said.group(1) if said else "nothing"} and its head says {in_head.group(1) if in_head else "nothing"}')
+        else:
+            report.ok(f'{film}: {length:.1f} s, and the page says {said.group(1)} seconds')
 
     # its numbers
     counted = {

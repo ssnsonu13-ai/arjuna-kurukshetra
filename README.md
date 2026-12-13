@@ -81,10 +81,10 @@ npm run preview    # serves dist/ at http://localhost:4173/
 | Check | Command | What it shows |
 | --- | --- | --- |
 | Types | `npm run typecheck` | The code compiles under TypeScript's strict settings |
-| Rules | `npm test` | Unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner |
+| Rules | `npm test` | Unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner, and of the home page's reading of saved progress against the game's own |
 | The game in a browser | `npm run build && npm run e2e` | The built game loads with no errors, every menu opens, each of the five chapters runs from its first line to its last, progress survives a reload, and the same on a phone-sized touch screen |
-| The site in a browser | `npm run build && npm run e2e:site` | On five screen sizes from a small phone to a desktop: the page loads with no errors, nothing moves after it is first drawn, nothing is wider than the screen, every picture and link works, the text is readable in light and dark, and *Play it* opens the game |
-| Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation agrees with its source, and the site's chapter list and numbers agree with the game |
+| The site in a browser | `npm run build && npm run e2e:site` | On six screens from a small phone to a desktop, each at the pixel density such a screen has: the page loads with no errors, nothing moves after it is first drawn, nothing is wider than the screen, every picture is sharp and every link works, the words stand clear of their ground, the moving picture and the trailer play and can be stopped, a returning player is offered the way back in, and *Play now* opens the game |
+| Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation agrees with its source, and what the home page says of the game (its chapters, astras, warriors, days and numbers, and the length of its trailer) agrees with the game's own tables and files |
 | The site's Sanskrit | `python3 scripts/subset_site_font.py --check` | The small font file made for the home page sets its Sanskrit exactly as the full typeface does |
 
 The browser tests need Playwright's browser once: `npx playwright install chromium`. The font check needs `pip install fonttools brotli uharfbuzz`.
@@ -96,7 +96,7 @@ The browser test of the game proves that every script runs to its end. It says n
 ## What is where
 
 ```
-index.html     the home page: one file, with its own styles
+index.html     the home page: one file, with its own styles and scripts
 play/          the page the game runs in
 site/img/      the pictures on the home page
 src/           the game
@@ -108,10 +108,10 @@ src/           the game
   campaign/    the story: a script for each chapter, the verses, the codex
   ui/          HUD, menus, touch controls
   audio/       the synthesiser
-tests/         unit tests of the rules
+tests/         unit tests of the rules, and of the home page's reading of a save
 e2e/           browser tests of the built game and the built site
 scripts/       the checks on the sources and on the site's font
-public/        fonts, the icon, the picture used for link previews, the not-found page
+public/        fonts, icons, the films on the home page, the picture used for link previews, the not-found page
 docs/          design, sources, and the notes on the reference game
 ```
 
@@ -125,7 +125,7 @@ docs/          design, sources, and the notes on the reference game
 
 Made by [ssnsonu13-ai](https://github.com/ssnsonu13-ai) with the help of Claude, Anthropic's AI model.
 
-The kind of game it is, a third-person archery game played in the browser and told in chapters, follows *Thaxnay's Ramayana: The Sacred Fires* at thaxnay.com, and the home page borrows the plan of thaxnay.com's own: a dictionary entry, a numbered list, a ledger. No code, art, sound, text, level or name from either is used here. The story belongs to the Mahabharata.
+The kind of game it is, a third-person archery game played in the browser and told in chapters, follows *Thaxnay's Ramayana: The Sacred Fires* at thaxnay.com. The home page was first laid out after that site's own and has since been designed afresh. No code, art, sound, text, level or name from the game or its site is used here. The story belongs to the Mahabharata.
 
 ## Licence
 

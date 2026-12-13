@@ -196,44 +196,73 @@ Three choices shape the code.
 
 The game has a home page, and the game itself is one level down, at `/play/`. Both come out of one build as plain files and are published by GitHub Pages ([.github/workflows/pages.yml](../.github/workflows/pages.yml)).
 
-**What the page is.** One HTML file with its styles inside it and no script that it needs: with scripts turned off it reads the same. Its plan is a dictionary entry for the word *Gandiva*, the game in four short parts, the five chapters as a numbered list, one verse, the keys, a ledger of the sources, and a note on the making. It has a light and a dark dress and follows the reader's setting.
+**What the page is.** One HTML file with its styles and its few scripts inside it. It is dark, whatever scheme the device asks for, because it is the front of a game about a field at dawn and at dusk.
 
-**Loading.** The aim was that the first thing drawn is the finished page and that nothing moves afterwards.
+From the top: the first screen is the opening picture of the game, the chariot under the ape banner facing the sunrise, with the name, the two ways in (*Play now* and *Watch the trailer*) and a bar that stays in reach. Under it come four numbers; the trailer; the game in three parts; the five astras; six warriors; the eighteen days of the war with the five chapters on the days they tell; four of the thirty verses; the keys; a ledger of the sources; a note on the making; and the way in again, with a row for passing the address on. On a phone the warriors, the chapters and the verses each lie on their side and are swept through with a thumb.
 
-- The page's three font files, about 50 kB together, are written into the HTML itself when the site is built, so no font arrives late and pushes the text about. The Sanskrit on the page uses a font cut down to the 36 letters it needs (10 kB in place of 184 kB), made by `scripts/subset_site_font.py`.
+Its pictures and its films are the game's own: recorded from it as it plays, or drawn by its code.
+
+**What moves, and when it does not.**
+
+- *The picture behind the heading* becomes a film a quarter of a second after the page has finished loading: a slow arc of six and a half seconds, played forwards and then back so that it has no seam. There are three cuts of it, an upright one for a phone (0.6 MB), a wide one (0.65 MB) and a sharper wide one for a large screen (1.5 MB). It is silent, it rests when it is out of sight, when the tab is hidden and while the trailer plays, and a button stops it and remembers that it was stopped. It is not fetched at all for a reader who has asked for less motion, on a connection that reports itself slow or asks to be spared, with scripts off, or in a browser that says it cannot play it. Then the picture stands still, as it does while the film is on its way.
+- *The trailer* is a link to its file with a picture on it, so it works with scripts off. With scripts it plays in the page, with sound and the browser's own controls, in an upright cut on an upright screen and a wide one elsewhere (4.6 and 6.1 MB, fetched only when it is asked for). If it cannot be played after all, the picture comes back as the plain link it was.
+- *Parts of the page rise a little as they come into view.* That is done in the style sheet alone, by the reader's own scrolling, in browsers that can do it and for readers who have not asked for stillness. Everywhere else the parts are simply there.
+
+**Someone who has played before** is offered the way back in: *Play now* reads *Continue* and names the chapter, or *Play again* once the war is fought through, and each chapter shows the best time kept for it. The page reads the same save the game writes, and reads it as strictly as the game does. A unit test ([tests/site.test.ts](../tests/site.test.ts)) runs the page's own script beside the game's own reader, over a whole war and over four thousand saves, sound and damaged, and requires the two to agree.
+
+**Loading.** The aim was that the first thing drawn is the finished first screen and that nothing moves afterwards.
+
+- The page's three font files, 59 kB together, are written into the HTML itself when the site is built, so no font arrives late and pushes the text about. The Sanskrit on the page uses a font cut down to the 45 letters it needs (19 kB in place of 184 kB), made by `scripts/subset_site_font.py`.
 - The browser still takes a moment to make an inlined font ready, so a script of a few lines keeps the page unpainted until it is, and gives up after 0.4 seconds whatever happens.
-- Every picture has its width and height in the markup, comes in two or three sizes as WebP with a JPEG behind it, and all but the first are loaded only as the reader nears them.
-- While the page is read, the browser is asked to fetch the game's code and fonts at low priority, so *Play it* opens quickly.
+- The picture of the first screen is asked for in the head of the page, in an upright shape for an upright screen and a wide one otherwise, and in the size the screen needs.
+- Every picture has its width and height in the markup, most come in two sizes, and all but the first are loaded only as the reader nears them.
+- No script and no style sheet is fetched from anywhere. The film is asked for only after everything else has arrived.
+- While the page is read, the browser is asked to fetch the game's code and fonts at low priority, so *Play now* opens quickly.
 
-Measured in headless Chromium on the built site: the first screen is the HTML and one picture; with the network held to a slow 4G line and the processor slowed four times, the largest thing on the first screen was painted in about 0.6 seconds; and the layout-shift score was zero.
+Measured in headless Chromium on the built site, served compressed as GitHub Pages serves it. On a phone of 390 by 844 points with three pixels to the point, the page had fetched six files weighing 267 kB before anything was scrolled: itself (81 kB), the picture of the first screen (54 kB) and four pictures just below it. On a laptop it was six files and 253 kB. With the network held to a slow 4G line and the processor slowed four times, the largest thing on the phone's first screen was painted after about 0.75 seconds. The layout-shift score was zero.
 
-**What the site test checks**, on a phone (390 × 844), a small phone (360 × 640), a tablet, a laptop and a desktop:
+**What the site test checks**, on a phone (390 × 844), a small phone (360 × 640), a phone on its side, a tablet, a laptop and a desktop, each at the pixel density such a screen has:
 
-- the page loads with no errors and no failed requests, and the name of the game and a way to play are on the first screen;
-- nothing is wider than the screen;
-- every picture loads, has its size and its description, and is not stretched;
+- the page loads with no errors and no failed requests, the first screen is filled by its picture, and the name of the game and both ways in are on it;
+- nothing is wider than the screen, and each list that lies on its side can be swept to its last card;
+- every picture loads, has its size and its description, is not stretched, and is sharp: at least one and a half of its own pixels to each of the page's on a fine screen;
 - the typeface in use is the intended one, for Latin, for the marked letters of transliteration and for Devanagari;
 - numbers are set in lining figures: the typeface's own figures are old-style, and its 1 is then the size and shape of a small capital I, so that 11 reads as II;
-- on touch screens every control is at least 44 pixels tall and none overlap;
-- text has a contrast of at least 4.5 to 1 in both the light and the dark dress;
-- nothing that is first drawn moves afterwards, even when a picture arrives a second late;
-- the first screen stays small: no outside scripts or stylesheets, and under 260 kB in all;
-- every link leads somewhere, the page reads with scripts off, *Play it* opens the game, and the not-found page leads back.
+- on touch screens everything that is tapped is at least 44 pixels tall and nothing overlaps;
+- the page is dark in either scheme, and its words have a contrast of at least 4.5 to 1 against their ground.
 
-`check_sources.py` reads the same page for its facts: its two quotations must stand in the sections cited, its verse must be the game's verse in all three scripts, and its chapters, stages, astras and counts must equal the game's own tables.
+And once:
+
+- nothing that is first drawn moves afterwards, even when the first picture arrives a second late;
+- before anything is scrolled the page has asked for at most eight files and under 300 kB, with no outside script or style sheet, and the film is not asked for until the page has loaded;
+- on a slow phone connection the first screen is drawn within 2.5 seconds;
+- the film behind the heading is the right cut for the screen, stops and starts at its button, stays stopped on the next visit, and rests out of sight; and it is done without in each of the cases listed above;
+- the trailer plays in the page in the cut that suits the screen, for as long as the page says it lasts, and falls back to a plain link when it cannot be played;
+- a returning player is offered *Continue* with the right chapter and best times, and a damaged save changes nothing;
+- the parts that rise into view all arrive;
+- the bar stays in reach and each of its links lands clear of it;
+- the address is passed on whole, by the browser's own sharing where it has it, by WhatsApp, by X and by copying;
+- every link, icon and file the page names leads somewhere;
+- the page reads the same with scripts off, *Play now* opens the game, and the not-found page leads back.
+
+`check_sources.py` reads the same page for its facts. Its quotations must stand in the sections cited. Its four verses must be the game's verses in all three scripts. Its chapters, stages and counts, its five astras with their costs, its six warriors and the days they are met on, and the days marked on its line of eighteen must equal the game's own tables. What it tells of each warrior must be a sentence the game itself tells. And the length it gives for the trailer must be the length of the files.
+
+The films are H.264, which every current phone and computer plays. A test machine's Firefox or WebKit may have no decoder for it. There the test requires that the page does without, and only Chromium is required to play them.
+
+**Limits of the page.** The picture behind the heading and its film are 1920 by 1080 at most, and the trailer on the page is 1280 by 720. On a screen wider or finer than that they are enlarged and a little soft: the films were chosen to be light before they were chosen to be sharp. The trailer at its full size is not on the page.
 
 ## How it was tested
 
 | Check | Command | What it shows |
 | --- | --- | --- |
 | Types | `npm run typecheck` | The code compiles under TypeScript's strict settings |
-| Rules | `npm test` | 97 unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner |
+| Rules | `npm test` | 101 unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner, and of the home page's reading of a save against the game's own |
 | The built game in a browser | `npm run build && npm run e2e` | 17 checks in headless Chromium: the page loads with no console errors or failed requests; fonts load; numbers are set in lining figures; every menu opens; a game starts, pauses and resumes; a fall leads to the counsel screen and back; each of the five chapters runs from its first line to its last; the ending appears; progress survives a reload; and the same on a phone-sized touch screen, including the note for a phone held upright |
-| The built site in a browser | `npm run build && npm run e2e:site` | The home page on five screens, from a 360-pixel phone to a 1920-pixel desktop (see [The site](#the-site)) |
+| The built site in a browser | `npm run build && npm run e2e:site` | 59 checks of the home page on six screens, from a 360-pixel phone to a 1920-pixel desktop (see [The site](#the-site)) |
 | Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation from the Mahabharata agrees with its source, and what the home page says about the game agrees with the game's own code |
 | The site's Sanskrit | `python3 scripts/subset_site_font.py --check` | The small font made for the home page sets every stretch of its Devanagari exactly as the full typeface does |
 
-All of them run on every push ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). The site test runs there three times, in Chromium, Firefox and WebKit. After each publication the two browser tests run once more, against the pages as GitHub serves them ([.github/workflows/pages.yml](../.github/workflows/pages.yml)).
+All of them run on every push ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). The site test runs there three times, in Chromium, Firefox and WebKit; one of its checks, the slow connection, is Chromium's alone. After each publication the two browser tests run once more, against the pages as GitHub serves them ([.github/workflows/pages.yml](../.github/workflows/pages.yml)).
 
 **What the game's browser test does not show.** To run a chapter in seconds, the test uses the game's self-play mode, in which Arjuna cannot be hurt and scenes are skipped. That proves that every script runs to its end and nothing throws. It says nothing about whether the game is fair or fun.
 
