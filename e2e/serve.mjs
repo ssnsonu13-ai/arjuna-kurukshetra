@@ -32,12 +32,19 @@ const MIME = {
 const SQUEEZED = new Set(['.html', '.js', '.css', '.svg', '.json', '.txt', '.xml', '.webmanifest']);
 const squeezed = new Map();
 
-/** Serve dist/ under MOUNT on a free port. */
-export async function serveDist() {
+/**
+ * Serve dist/ under MOUNT on a free port.
+ *
+ * `delay` is how many milliseconds each request waits for its answer. A server on the same machine answers
+ * at once, which no real one does: a test that reads something before it has had time to arrive passes here
+ * and fails against the published site. With a delay, it fails here first.
+ */
+export async function serveDist({ delay = 0 } = {}) {
   await readFile(resolve(DIST, 'index.html')).catch(() => {
     throw new Error('dist/index.html not found: run "npm run build" first.');
   });
   const server = createServer(async (req, res) => {
+    if (delay > 0) await new Promise((done) => setTimeout(done, delay));
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     if (!path.startsWith(MOUNT)) {
       res.writeHead(404).end('not found');

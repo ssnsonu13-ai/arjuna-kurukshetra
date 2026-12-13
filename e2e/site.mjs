@@ -37,6 +37,7 @@
  * Environment:
  *   BROWSER=chromium|firefox|webkit   which engine to test in (default chromium)
  *   BASE_URL                          test a site that is already running instead of dist/
+ *   SLOW_MS=150                       make the server here take this long over each answer, as a real one does
  *   E2E_SHOTS=dir                     also save screenshots into this directory
  */
 import { mkdir } from 'node:fs/promises';
@@ -296,6 +297,18 @@ const canPlay = (page, type) => page.evaluate((t) => !!document.createElement('v
 
 /** A file that arrives under a film's name and is no film. */
 const notAFilm = (pattern) => (page) => page.route(pattern, (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: 'this is not a film' }));
+
+/**
+ * The trailer's poster picture, once it has arrived. It is fetched as the reader nears it, and the page does not
+ * hold its "load" for it: from a server on this machine it is there at once, from a real one a moment later.
+ */
+const posterArrives = (page) =>
+  page
+    .waitForFunction(() => {
+      const img = document.querySelector('#reel-play img');
+      return !!img && img.complete && img.naturalWidth > 0;
+    }, null, { timeout: 15000 })
+    .then(() => true, () => false);
 
 // --- the checks, for one screen size ------------------------------------------------------------
 
@@ -839,6 +852,7 @@ async function once(browser, base) {
       if (CHROMIUM) assert(can, 'this browser says it cannot play H.264 with AAC sound, which every current phone and computer can');
       const poster = page.locator('#reel-play');
       await poster.scrollIntoViewIfNeeded();
+      assert(await posterArrives(page), "the trailer's poster picture did not arrive");
       const before = await page.evaluate(() => {
         const reel = document.getElementById('reel').getBoundingClientRect();
         const a = document.getElementById('reel-play');
@@ -938,9 +952,11 @@ async function once(browser, base) {
         ev.preventDefault();
       });
       a.click();
-      return { klass: reel.className, stopped, player: !!reel.querySelector('video'), still: a.querySelector('img').complete };
+      return { klass: reel.className, stopped, player: !!reel.querySelector('video') };
     });
-    assert(after.klass === 'reel' && after.still, `the frame is left as ${JSON.stringify(after)}`);
+    assert(after.klass === 'reel', `the frame is left as ${JSON.stringify(after)}`);
+    // the poster may have been taken away while its picture was still on its way: it must have it all the same
+    assert(await posterArrives(g.page), 'the poster came back without its picture');
     assert(after.stopped === false && !after.player, 'the poster no longer opens the file itself');
     if (CHROMIUM) g.noProblems();
     await g.context.close();
@@ -1306,7 +1322,7 @@ if (!engine) {
   console.error(`BROWSER must be chromium, firefox or webkit, not "${ENGINE}".`);
   process.exit(2);
 }
-const server = process.env.BASE_URL ? null : await serveDist();
+const server = process.env.BASE_URL ? null : await serveDist({ delay: Number(process.env.SLOW_MS) || 0 });
 const base = process.env.BASE_URL ?? server.url;
 console.log(`Testing ${base} in ${ENGINE}`);
 const browser = await engine.launch(

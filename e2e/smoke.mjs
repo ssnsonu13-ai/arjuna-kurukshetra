@@ -17,6 +17,7 @@
  *
  * Environment:
  *   BASE_URL        test a site that is already running instead of dist/ (the address of its home page)
+ *   SLOW_MS=150     make the server here take this long over each answer, as a real one does
  *   CHROMIUM_PATH   use this browser binary
  *   E2E_SHOTS=dir   also save screenshots into this directory
  */
@@ -395,7 +396,7 @@ async function phone(browser, base) {
 
 // --- run ----------------------------------------------------------------------------------------
 
-const server = process.env.BASE_URL ? null : await serveDist();
+const server = process.env.BASE_URL ? null : await serveDist({ delay: Number(process.env.SLOW_MS) || 0 });
 const base = new URL('play/', process.env.BASE_URL ?? server.url).href;
 console.log(`Testing ${base}`);
 const browser = await chromium.launch({

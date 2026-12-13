@@ -36,6 +36,12 @@ jobs:
         run: npm run e2e
       - name: The home page, on six screen sizes
         run: npm run e2e:site
+      # The test's own server answers at once, which no real one does. A check that looks for something
+      # before it has had time to arrive passes above and fails on the published pages; here it fails first.
+      - name: The home page again, from a server that takes its time
+        run: npm run e2e:site
+        env:
+          SLOW_MS: 150
 
   other-browsers:
     name: Home page in ${{ matrix.browser }}

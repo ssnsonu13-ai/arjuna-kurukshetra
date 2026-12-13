@@ -71,6 +71,7 @@ jobs:
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
       - name: Wait until the new pages are being served
+        id: served
         env:
           WANT: ${{ needs.build.outputs.home }}
         run: |
@@ -85,7 +86,9 @@ jobs:
         run: npm run e2e:site
         env:
           BASE_URL: ${{ env.SITE }}
+      # the two tests look at different pages: a failure of the first is no reason to leave the second unrun
       - name: The published game, played through in a browser
+        if: ${{ !cancelled() && steps.served.outcome == 'success' }}
         run: npm run e2e
         env:
           BASE_URL: ${{ env.SITE }}
