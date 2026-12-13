@@ -1,0 +1,439 @@
+{
+  "about": "The fourteen paintings the game and its home page use. Each was made by the owner of this repository with ChatGPT's image generator. \"crop\" is applied once to the master, in pixels from its top left; the cropped picture is then scaled to each width and saved as WebP in web/. A portrait's \"face\" is a square of the cropped picture, used for the small round faces in the game.",
+  "paintings": [
+    {
+      "id": "arjuna",
+      "title": "Arjuna",
+      "role": "HERO",
+      "pdfPage": 2,
+      "kind": "portrait",
+      "master": "arjuna.png",
+      "sha256": "b23503a2856cac4fbefc34e1eefbdd98a90a360db42d9087ff987517c57d6f69",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 56,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "Arjuna stands beneath the Hanuman banner with Gandiva in his hand.",
+      "face": {
+        "x": 310,
+        "y": 130,
+        "size": 310,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "krishna",
+      "title": "Krishna",
+      "role": "CHARIOTEER",
+      "pdfPage": 3,
+      "kind": "portrait",
+      "master": "krishna.png",
+      "sha256": "500ea0e9a4bd362fcc665cfd60139394412e77fe08f743c5eadcc2c42547c14c",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 168,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "Krishna holds the reins of four white horses at sunrise.",
+      "face": {
+        "x": 320,
+        "y": 215,
+        "size": 310,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "bhishma",
+      "title": "Bhishma",
+      "role": "CHAPTER 2",
+      "pdfPage": 4,
+      "kind": "portrait",
+      "master": "bhishma.png",
+      "sha256": "470afd2c0effa9b4729a2a0f655efd684feea90ff463b68ef6511c5142c6dd86",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 80,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "White-bearded Bhishma stands beneath a palm and five stars.",
+      "face": {
+        "x": 285,
+        "y": 140,
+        "size": 330,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "bhagadatta",
+      "title": "Bhagadatta",
+      "role": "CHAPTER 3",
+      "pdfPage": 5,
+      "kind": "portrait",
+      "master": "bhagadatta.png",
+      "sha256": "0280293dbaeb3464434ca2e230a05520fffa73d17548bad1282fb7f1a57efbda",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 72,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "King Bhagadatta rides Supratika, an elephant in red and gold.",
+      "face": {
+        "x": 290,
+        "y": 135,
+        "size": 290,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "jayadratha",
+      "title": "Jayadratha",
+      "role": "CHAPTER 4",
+      "pdfPage": 6,
+      "kind": "portrait",
+      "master": "jayadratha.png",
+      "sha256": "bb97559a14acecf126c3169a0ac14202b6ab23f946bc49ba9acb68f36d1c3622",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 76,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "Jayadratha stands behind his guards under a silver boar banner.",
+      "face": {
+        "x": 330,
+        "y": 140,
+        "size": 320,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "karna",
+      "title": "Karna",
+      "role": "CHAPTER 5",
+      "pdfPage": 7,
+      "kind": "portrait",
+      "master": "karna.png",
+      "sha256": "1d04da00d0e0b3818365dbd156da704fac36dbc25bbd7e9a83d16456c3990014",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 52,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "Karna stands in crimson and bronze under a golden rope banner.",
+      "face": {
+        "x": 340,
+        "y": 100,
+        "size": 330,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "drona",
+      "title": "Drona",
+      "role": "IN-GAME PORTRAIT",
+      "pdfPage": 8,
+      "kind": "portrait",
+      "master": "drona.png",
+      "sha256": "dd35f055a1de80f84cb03d35928dd2c8f947fb3b3adec0980ab58cac3813f308",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 2,
+        "y": 128,
+        "w": 1020,
+        "h": 1360
+      },
+      "widths": [
+        300,
+        600,
+        900
+      ],
+      "quality": 74,
+      "alt": "Drona looks out over an army arranged in concentric rings.",
+      "face": {
+        "x": 290,
+        "y": 180,
+        "size": 300,
+        "widths": [
+          128,
+          256
+        ],
+        "quality": 80
+      }
+    },
+    {
+      "id": "hero-wide",
+      "title": "The plain at dawn",
+      "role": "LANDSCAPE OPENING",
+      "pdfPage": 9,
+      "kind": "opening",
+      "master": "hero-wide.png",
+      "sha256": "04fc8179ee47d5f1bf70d86bd2f290247effd918ef5262c07b57572be10e224e",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 44,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 78,
+      "alt": "Arjuna and Krishna ride across the plain beneath the Hanuman banner."
+    },
+    {
+      "id": "hero-tall",
+      "title": "The chariot at dawn",
+      "role": "PHONE OPENING",
+      "pdfPage": 10,
+      "kind": "opening",
+      "master": "hero-tall.png",
+      "sha256": "df869090dddf1a428de38c1003ef0ba63432a63919211c20437116f130b222ae",
+      "source": [
+        1024,
+        1536
+      ],
+      "crop": {
+        "x": 80,
+        "y": 0,
+        "w": 864,
+        "h": 1536
+      },
+      "widths": [
+        432,
+        648,
+        864
+      ],
+      "quality": 78,
+      "alt": "Four white horses pull the golden chariot toward the viewer at dawn."
+    },
+    {
+      "id": "ch1",
+      "title": "The Despair",
+      "role": "CHAPTER 1",
+      "pdfPage": 11,
+      "kind": "chapter",
+      "master": "ch1.png",
+      "sha256": "8924f4e338b9a9808dfceb9fc19c39542cc1964cc57b18c111c9a7b48dd8f4e6",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 40,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 72,
+      "alt": "Arjuna lowers his bow as Krishna turns to him between two armies."
+    },
+    {
+      "id": "ch2",
+      "title": "The Grandsire's Storm",
+      "role": "CHAPTER 2",
+      "pdfPage": 12,
+      "kind": "chapter",
+      "master": "ch2.png",
+      "sha256": "b10e090533fd0b5e0413bc4679dbb6566172a2f4894a33f4759c6557fef2596a",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 48,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 72,
+      "alt": "The armies fall silent around Bhishma on his bed of arrows."
+    },
+    {
+      "id": "ch3",
+      "title": "The Sworn",
+      "role": "CHAPTER 3",
+      "pdfPage": 13,
+      "kind": "chapter",
+      "master": "ch3.png",
+      "sha256": "158ea39afb6538ae4554fa2cf8b6ab6e1b3d8c0f257126130c09c5f8f19c82d6",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 16,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 72,
+      "alt": "Bhagadatta and Supratika face Arjuna as chariots close in."
+    },
+    {
+      "id": "ch4",
+      "title": "Before the Sun Sets",
+      "role": "CHAPTER 4",
+      "pdfPage": 14,
+      "kind": "chapter",
+      "master": "ch4.png",
+      "sha256": "698f4f0b66dff34a8b833b8d167248917587b470b2cf9cb139762d5af38e5156",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 54,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 72,
+      "alt": "Arjuna pursues the silver boar banner as a red sun reflects in a pond."
+    },
+    {
+      "id": "ch5",
+      "title": "The Wheel",
+      "role": "CHAPTER 5",
+      "pdfPage": 15,
+      "kind": "chapter",
+      "master": "ch5.png",
+      "sha256": "05a2eb1b00369c913166335a20e8fa14a1396e8e1fb6cef91fd0ddb5aa125d7d",
+      "source": [
+        1536,
+        1024
+      ],
+      "crop": {
+        "x": 0,
+        "y": 74,
+        "w": 1536,
+        "h": 864
+      },
+      "widths": [
+        768,
+        1152,
+        1536
+      ],
+      "quality": 72,
+      "alt": "Karna struggles to free a sunken wheel while Arjuna and Krishna wait."
+    }
+  ]
+}
