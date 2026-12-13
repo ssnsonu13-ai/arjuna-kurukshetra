@@ -89,7 +89,7 @@ npm run preview    # serves dist/ at http://localhost:4173/
 
 The browser tests need Playwright's browser once: `npx playwright install chromium`. The font check needs `pip install fonttools brotli uharfbuzz`.
 
-All of them run on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)), and the site test runs there in Firefox and WebKit as well as Chromium.
+All of them run on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)), and the site test runs there in Firefox and WebKit as well as Chromium. Each time the site is published, the two browser tests run again on the live pages ([.github/workflows/pages.yml](.github/workflows/pages.yml)).
 
 The browser test of the game proves that every script runs to its end. It says nothing about whether the game is fair or fun. Difficulty was measured with a scripted player that can be hurt, and **no person has play-tested the game yet**. The figures, and the known limits, are in [docs/DESIGN.md](docs/DESIGN.md).
 

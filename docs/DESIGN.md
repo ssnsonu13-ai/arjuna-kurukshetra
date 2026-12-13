@@ -232,7 +232,7 @@ Measured in headless Chromium on the built site: the first screen is the HTML an
 | Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation from the Mahabharata agrees with its source, and what the home page says about the game agrees with the game's own code |
 | The site's Sanskrit | `python3 scripts/subset_site_font.py --check` | The small font made for the home page sets every stretch of its Devanagari exactly as the full typeface does |
 
-All of them run on every push ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). The site test runs there three times, in Chromium, Firefox and WebKit.
+All of them run on every push ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). The site test runs there three times, in Chromium, Firefox and WebKit. After each publication the two browser tests run once more, against the pages as GitHub serves them ([.github/workflows/pages.yml](../.github/workflows/pages.yml)).
 
 **What the game's browser test does not show.** To run a chapter in seconds, the test uses the game's self-play mode, in which Arjuna cannot be hurt and scenes are skipped. That proves that every script runs to its end and nothing throws. It says nothing about whether the game is fair or fun.
 
