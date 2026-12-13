@@ -10,6 +10,7 @@
  *   - show its heading and a way to play on the first screen;
  *   - load every picture, each with its size reserved so that nothing jumps;
  *   - use the bundled typeface, for Latin and for Devanagari;
+ *   - set its numbers in lining figures;
  *   - keep everything that is tapped large enough for a thumb;
  *   - be readable in the dark scheme;
  *   - work with scripts turned off.
@@ -206,6 +207,47 @@ async function screen(browser, base, s) {
     });
     assert(ok.latin && ok.marks && ok.deva, `not every face loaded: ${JSON.stringify(ok)}`);
     assert(/^["']?Tiro/.test(ok.body), `the body is set in ${ok.body}`);
+  });
+
+  // Tiro's own figures are old-style, and its 1 is then the size and shape of a small capital I.
+  await check(`${label}: numbers are set in lining figures, so that 11 is not read as II`, async () => {
+    const r = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const wrong = [];
+      let seen = 0;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!/\d/.test(n.nodeValue)) continue;
+        const el = n.parentElement;
+        if (!el || el.closest('script, style, noscript')) continue;
+        seen += 1;
+        const asked = getComputedStyle(el).fontVariantNumeric;
+        if (!asked.includes('lining-nums')) wrong.push(`"${n.nodeValue.trim().slice(0, 30)}" in <${el.localName}> asks for ${asked}`);
+      }
+      // and the browser draws them: the same digits are wider as lining figures than as old-style ones
+      const width = (how) => {
+        const span = document.createElement('span');
+        span.textContent = '1150';
+        span.style.cssText = `position:absolute;left:-999px;top:0;white-space:nowrap;font-size:100px;${how}`;
+        document.body.append(span);
+        const w = span.getBoundingClientRect().width;
+        span.remove();
+        return w;
+      };
+      return {
+        seen,
+        wrong,
+        asThePageSetsThem: width(''),
+        lining: width('font-variant-numeric:lining-nums'),
+        oldStyle: width('font-variant-numeric:oldstyle-nums'),
+      };
+    });
+    assert(r.seen > 0, 'found no numbers on the page');
+    assert(r.wrong.length === 0, r.wrong.join('\n'));
+    assert(
+      Math.abs(r.asThePageSetsThem - r.lining) < 0.05 && Math.abs(r.asThePageSetsThem - r.oldStyle) > 1,
+      `"1150" at 100px is ${r.asThePageSetsThem}px wide on the page; lining figures make it ${r.lining}px, old-style ones ${r.oldStyle}px`,
+    );
   });
 
   if (s.touch) {

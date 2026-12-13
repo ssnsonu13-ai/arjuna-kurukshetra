@@ -205,7 +205,7 @@ The game has a home page, and the game itself is one level down, at `/play/`. Bo
 - Every picture has its width and height in the markup, comes in two or three sizes as WebP with a JPEG behind it, and all but the first are loaded only as the reader nears them.
 - While the page is read, the browser is asked to fetch the game's code and fonts at low priority, so *Play it* opens quickly.
 
-Measured in headless Chromium on the built site: the first screen is the HTML and one picture; with the network held to a slow 4G line and the processor slowed four times, the largest thing on the first screen was painted in about 0.7 seconds; and the layout-shift score was zero.
+Measured in headless Chromium on the built site: the first screen is the HTML and one picture; with the network held to a slow 4G line and the processor slowed four times, the largest thing on the first screen was painted in about 0.6 seconds; and the layout-shift score was zero.
 
 **What the site test checks**, on a phone (390 × 844), a small phone (360 × 640), a tablet, a laptop and a desktop:
 
@@ -213,6 +213,7 @@ Measured in headless Chromium on the built site: the first screen is the HTML an
 - nothing is wider than the screen;
 - every picture loads, has its size and its description, and is not stretched;
 - the typeface in use is the intended one, for Latin, for the marked letters of transliteration and for Devanagari;
+- numbers are set in lining figures: the typeface's own figures are old-style, and its 1 is then the size and shape of a small capital I, so that 11 reads as II;
 - on touch screens every control is at least 44 pixels tall and none overlap;
 - text has a contrast of at least 4.5 to 1 in both the light and the dark dress;
 - nothing that is first drawn moves afterwards, even when a picture arrives a second late;
@@ -227,7 +228,7 @@ Measured in headless Chromium on the built site: the first screen is the HTML an
 | --- | --- | --- |
 | Types | `npm run typecheck` | The code compiles under TypeScript's strict settings |
 | Rules | `npm test` | 97 unit tests of ballistics, damage, astras, the save format, quality selection, the chapter table and the script runner |
-| The built game in a browser | `npm run build && npm run e2e` | 16 checks in headless Chromium: the page loads with no console errors or failed requests; fonts load; every menu opens; a game starts, pauses and resumes; a fall leads to the counsel screen and back; each of the five chapters runs from its first line to its last; the ending appears; progress survives a reload; and the same on a phone-sized touch screen, including the note for a phone held upright |
+| The built game in a browser | `npm run build && npm run e2e` | 17 checks in headless Chromium: the page loads with no console errors or failed requests; fonts load; numbers are set in lining figures; every menu opens; a game starts, pauses and resumes; a fall leads to the counsel screen and back; each of the five chapters runs from its first line to its last; the ending appears; progress survives a reload; and the same on a phone-sized touch screen, including the note for a phone held upright |
 | The built site in a browser | `npm run build && npm run e2e:site` | The home page on five screens, from a 360-pixel phone to a 1920-pixel desktop (see [The site](#the-site)) |
 | Quotations | `python3 scripts/check_sources.py` | Every verse and every quotation from the Mahabharata agrees with its source, and what the home page says about the game agrees with the game's own code |
 | The site's Sanskrit | `python3 scripts/subset_site_font.py --check` | The small font made for the home page sets every stretch of its Devanagari exactly as the full typeface does |

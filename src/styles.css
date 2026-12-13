@@ -78,6 +78,17 @@
   box-sizing: border-box;
 }
 
+/*
+ * Tiro's own figures are old-style, and its 1 reads as a capital I in a verse number such as 1.1.
+ * Every element asks for lining figures itself, and with !important: the `font` shorthand, used all
+ * through this file, resets the property, so a value set once on the body would not reach the text.
+ */
+*,
+*::before,
+*::after {
+  font-variant-numeric: lining-nums !important;
+}
+
 html,
 body {
   margin: 0;
@@ -185,7 +196,7 @@ em {
   margin-top: 3px;
   font-size: 13.5px;
   color: var(--bone-dim);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
 }
 .obj-detail:empty {
   display: none;
@@ -531,7 +542,7 @@ em {
 .sun-text {
   margin-top: 5px;
   font: 400 14px/1.2 var(--serif);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
   color: var(--bone-dim);
 }
 .sun.late .sun-disc {
@@ -660,7 +671,7 @@ em {
   top: 36px;
   font-size: 12px;
   color: var(--bone-dim);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
 }
 .m-label:empty + .m-dist {
   top: 19px;
@@ -1117,7 +1128,7 @@ em {
   text-align: right;
   font-size: 14px;
   color: var(--bone-dim);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
 }
 .field-note {
   padding: 8px 0 2px;
@@ -1209,7 +1220,7 @@ em {
   margin-top: 6px;
   font-size: 13px;
   color: var(--gold);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
 }
 
 /* --- outcome cards --- */
@@ -1271,7 +1282,7 @@ em {
 }
 .stat-value {
   font: 400 26px/1.1 var(--serif);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums !important;
 }
 .stat-label {
   margin-top: 4px;

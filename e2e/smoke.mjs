@@ -155,6 +155,39 @@ async function desktop(browser, base) {
     assert(ok, 'Tiro is not ready for Devanagari or accented Latin text');
   });
 
+  // Tiro's own figures are old-style, and its 1 is then the size and shape of a small capital I.
+  await check('desktop: numbers are set in lining figures, so that verse 1.1 is not read as I.I', async () => {
+    const r = await g.page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const wrong = [];
+      let seen = 0;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!/\d/.test(n.nodeValue)) continue;
+        const el = n.parentElement;
+        if (!el || el.closest('script, style, noscript')) continue;
+        seen += 1;
+        const asked = getComputedStyle(el).fontVariantNumeric;
+        if (!asked.includes('lining-nums')) wrong.push(`"${n.nodeValue.trim().slice(0, 30)}" in <${el.localName} class="${el.className}"> asks for ${asked}`);
+      }
+      // text set with the `font` shorthand, which resets the property, must get them as well,
+      // and a counter must keep its figures of equal width
+      const asked = (cls) => {
+        const probe = document.createElement('div');
+        probe.className = cls;
+        probe.textContent = '1.1';
+        document.body.append(probe);
+        const value = getComputedStyle(probe).fontVariantNumeric;
+        probe.remove();
+        return value;
+      };
+      return { seen, wrong, verse: asked('verse-ref'), counter: asked('stat-value') };
+    });
+    assert(r.seen > 0, 'found no numbers on the title screen');
+    assert(r.wrong.length === 0, r.wrong.join('\n'));
+    assert(r.verse.includes('lining-nums'), `a verse reference asks for ${r.verse}`);
+    assert(r.counter.includes('lining-nums') && r.counter.includes('tabular-nums'), `a counter asks for ${r.counter}`);
+  });
+
   await check('desktop: every menu screen opens and returns', async () => {
     await g.click('How to play');
     equal((await g.snap()).screen, 'how', 'screen');

@@ -109,9 +109,19 @@
         margin: 0;
         background: var(--paper);
         color: var(--ink);
-        /* The second number is the x-height of Tiro: a fallback face is drawn to the same size until Tiro arrives. */
-        font: 400 1.0625rem/1.62 'Tiro', Georgia, 'Noto Serif', 'Times New Roman', serif;
+        /*
+         * Written out one property at a time, not as the `font` shorthand. The shorthand resets the two
+         * properties below it, and the build's CSS minifier moves it to the end of the rule, where it
+         * would switch both of them off again.
+         */
+        font-family: 'Tiro', Georgia, 'Noto Serif', 'Times New Roman', serif;
+        font-size: 1.0625rem;
+        font-weight: 400;
+        line-height: 1.62;
+        /* The x-height of Tiro: a fallback face is drawn to the same size until Tiro arrives. */
         font-size-adjust: 0.478;
+        /* Tiro's own figures are old-style, and its 1 reads as a capital I: 11 stages must not look like II */
+        font-variant-numeric: lining-nums;
         font-synthesis: none;
         -webkit-font-smoothing: antialiased;
         overflow-wrap: break-word;
