@@ -106,6 +106,24 @@ export function warmChapter(index: number): void {
   img.src = art.src;
 }
 
+let facesWarm = false;
+/**
+ * Ask, once, for the seven small faces, so that a face is there the moment its warrior speaks. They are
+ * small (a few kilobytes each), and are asked for only when a chapter begins, never on the title screen.
+ */
+export function warmFaces(): void {
+  if (facesWarm || typeof Image !== 'function') return;
+  facesWarm = true;
+  for (const id of PORTRAITS) {
+    const f = face(id);
+    if (!f) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.srcset = f.srcset;
+    img.src = f.src;
+  }
+}
+
 /** Put a painting into an `<img>`, with the widths the page should choose between. */
 export function dress(img: HTMLImageElement, art: Art, sizes: string, alt = art.alt): void {
   img.width = art.width;

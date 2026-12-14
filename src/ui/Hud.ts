@@ -9,7 +9,7 @@ import { TEJAS_MAX } from '../combat/astras';
 import type { Game } from '../core/Game';
 import { clamp, clamp01, formatClock } from '../core/math';
 import { CHAKRA_SVG, el, icon, setRich } from './dom';
-import { chapterArt, dress, face, SPEAKER_FACE, type PortraitId } from './paintings';
+import { chapterArt, warmFaces, dress, face, SPEAKER_FACE, type PortraitId } from './paintings';
 
 interface Toast {
   node: HTMLElement;
@@ -280,10 +280,10 @@ export class Hud {
       this.titleArt.removeAttribute('src');
       this.titleArt.removeAttribute('srcset');
     };
-    if (!card) {
-      bare();
-      return;
-    }
+    // The card going away leaves its picture where it is: the same file is shown again when the chapter
+    // ends, and taking it away now would cut short a fetch half done.
+    if (!card) return;
+    warmFaces();
     const art = card.chapter === undefined ? null : chapterArt(card.chapter);
     if (!art) bare();
     else {
@@ -302,11 +302,9 @@ export class Hud {
   private wearFace(img: HTMLImageElement, id: PortraitId | undefined): void {
     const f = id ? face(id) : null;
     img.classList.toggle('hidden', !f);
-    if (!f) {
-      img.removeAttribute('src');
-      img.removeAttribute('srcset');
-      return;
-    }
+    // A face no longer wanted is only hidden: taking its file away would cut short a fetch half done,
+    // and the same face is often wanted again a moment later.
+    if (!f) return;
     if (img.getAttribute('src') === f.src) return;
     img.srcset = f.srcset;
     img.src = f.src;

@@ -81,7 +81,12 @@ async function open(browser, base, { width, height, touch = false, scale = 1, qu
     problems.push(`console ${m.type()}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`uncaught: ${e.message}`));
-  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} (${r.failure()?.errorText ?? '?'})`));
+  page.on('requestfailed', (r) => {
+    // A picture the page itself stopped fetching, because the face or card it was for had already changed,
+    // is not a fault: a missing file shows as an HTTP error below.
+    if (r.failure()?.errorText === 'net::ERR_ABORTED' && r.resourceType() === 'image') return;
+    problems.push(`request failed: ${r.url()} (${r.failure()?.errorText ?? '?'})`);
+  });
   page.on('response', (r) => {
     if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
   });
@@ -296,12 +301,20 @@ async function paintings(browser, base) {
     const seen = new Map();
     for (let t = 0; t < 420; t += 2) {
       await g.step(2);
+      // A face just put up may still be on its way, on a slow server: wait for it before it is judged.
+      await g.page
+        .waitForFunction(() => {
+          const img = document.querySelector('.say:not(.hidden) .say-face');
+          return !img || img.classList.contains('hidden') || (img.complete && img.naturalWidth > 0);
+        }, null, { timeout: 10_000 })
+        .catch(() => {});
       const said = await g.page.evaluate(() => {
         const box = document.querySelector('.say:not(.hidden)');
         if (!box) return null;
         const who = box.querySelector('.say-who').textContent.trim();
         const img = box.querySelector('.say-face');
-        return { who, face: img.classList.contains('hidden') ? '' : img.currentSrc.split('/').pop(), here: img.complete && img.naturalWidth > 0 };
+        const file = (img.currentSrc || img.getAttribute('src') || '').split('/').pop();
+        return { who, face: img.classList.contains('hidden') ? '' : file, here: img.complete && img.naturalWidth > 0 };
       });
       if (said && said.who) seen.set(said.who, said);
       if (seen.size >= 3 && [...seen.keys()].some((w) => w === 'Krishna' || w === 'Arjuna')) break;
