@@ -202,8 +202,10 @@ From the top: the first screen is the opening picture of the game, the chariot u
 
 Its pictures come from two places, and the page says which is which. The paintings — the one behind the
 heading, the six warriors and the five chapters — were made by the owner of this repository with ChatGPT's
-image generator; the original files carry Content Credentials. The pictures of the game being played, and
-what moves in the trailer, were recorded from the game itself as it runs.
+image generator; the original files carry Content Credentials. The pictures of the game being played were
+recorded from the game itself as it runs. The trailer holds both: it opens on the painting behind the
+heading, each of its five chapters opens on that chapter's painting, and everything that moves between
+them was recorded from the game.
 
 **What moves, and when it does not.**
 

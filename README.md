@@ -15,7 +15,10 @@ Free. It runs in a current browser on a computer or a phone, with nothing to ins
 - **Five astras**, called down by name and paid for in tejas: Āgneya, Vāyavya, Vāruṇa, Tvāṣṭra and Aindra.
 - **The chariot.** Krishna drives where you tell him, and your hands stay on the bow.
 - **Thirty verses of the Bhagavad Gita**, in Devanagari, in transliteration and in English, shown at the moments of the story they fit.
-- **Nothing stored but code and a typeface.** The field, the figures, the banners, the music and every sound are made by the code when the page opens.
+- **A field made by code.** Nothing in play is a stored file: the ground, the figures, the banners, the music and every sound
+  are made by the code as you play. The only pictures the game carries are the fourteen paintings on its screens
+  (the opening, the chapter cards, the Codex and the faces beside what each warrior says), made with ChatGPT's
+  image generator, and the typeface.
 
 ![The game in play: the objective, health and tejas, and the belt of astras](site/img/play-1280.jpg)
 

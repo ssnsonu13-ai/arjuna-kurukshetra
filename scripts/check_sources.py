@@ -515,6 +515,28 @@ def mp4_seconds(path: Path) -> float:
     raise ValueError(f'{path.name}: no movie header found')
 
 
+def jpeg_shape(path: Path) -> tuple[int, int]:
+    """How wide and how tall a JPEG is, read from its frame header."""
+    data = path.read_bytes()
+    if data[:2] != b'\xff\xd8':
+        raise ValueError(f'{path.name}: not a JPEG')
+    i = 2
+    while i + 4 <= len(data):
+        if data[i] != 0xFF:
+            raise ValueError(f'{path.name}: lost the marker chain at byte {i}')
+        marker = data[i + 1]
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        length = struct.unpack('>H', data[i + 2:i + 4])[0]
+        # every start-of-frame but the four that carry no size
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            height, width = struct.unpack('>HH', data[i + 5:i + 9])
+            return width, height
+        i += 2 + length
+    raise ValueError(f'{path.name}: no frame header found')
+
+
 def check_home_page(report: Report, sections: dict[tuple[int, int], str], verses: list[dict]) -> None:
     page = HOME_HTML.read_text(encoding='utf-8')
     body = page[page.index('<body'):]
@@ -660,6 +682,19 @@ def check_home_page(report: Report, sections: dict[tuple[int, int], str], verses
         report.fail(f'the line of days has {len(marks)} marks and picks out {marked}; the chapters are fought on days {played} of 18')
     else:
         report.ok(f'the line of eighteen days picks out {marked}')
+
+    # the picture other sites show for this page is the size the page says it is
+    og = {k: v for k, v in re.findall(r'<meta property="og:image:(width|height)" content="(\d+)"', page)}
+    try:
+        shape = jpeg_shape(ROOT / 'public' / 'og.jpg')
+    except (OSError, ValueError, struct.error, IndexError) as err:
+        report.fail(f'public/og.jpg: {err}')
+    else:
+        said_shape = (int(og.get('width', 0)), int(og.get('height', 0)))
+        if said_shape != shape:
+            report.fail(f'public/og.jpg is {shape[0]}x{shape[1]}; the page says {said_shape[0]}x{said_shape[1]}')
+        else:
+            report.ok(f'og.jpg: {shape[0]}x{shape[1]}, and the page says so')
 
     # the trailer is as long as the page says
     said = re.search(r'Play the trailer · (\d+) seconds', text_of(body))
