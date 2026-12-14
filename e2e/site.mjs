@@ -63,20 +63,26 @@ const SCREENS = [
 ];
 const PHONE = SCREENS[0];
 const SIDEWAYS = SCREENS[2];
+const TABLET = SCREENS[3];
 const LAPTOP = SCREENS[4];
 const DESKTOP = SCREENS[5];
 
-/** The films: the picture that moves behind the heading, and the trailer. */
+/** The films. There is one now, in two cuts: the trailer, which is fetched only when it is asked for. */
 const FILM = /\/media\/[^/?#]+\.mp4$/;
-/** The most each may weigh, in bytes. The first three are fetched by every visitor who can play them. */
+/** The most each may weigh, in bytes. */
 const FILM_BUDGET = {
-  'hero-p.mp4': 700_000,
-  'hero-l.mp4': 800_000,
-  'hero-l-1080.mp4': 1_700_000,
   'trailer-l.mp4': 7_000_000,
   'trailer-p.mp4': 5_500_000,
 };
-const H264 = 'video/mp4; codecs="avc1.640028"';
+/**
+ * The paintings behind the heading, and the widest cut of each. They are as wide as the paintings
+ * themselves are, so a screen wider than that enlarges them: 1536 across 1920 is 1.25 to one, which is
+ * the most any screen here asks of them (see `needs` in the check on sharpness).
+ */
+/** A painting's file, by the name it begins with; a build adds a hash of its own after that. */
+const PAINTING = /^(hero-tall|hero-wide|ch[1-5]|arjuna|krishna|bhishma|bhagadatta|jayadratha|karna|drona)-\d+(-|\.)/;
+/** One of a painting's cuts, whether it was built or is being served from the project itself. */
+const cutOf = (name) => new RegExp(`/${name}-\\d+(-[A-Za-z0-9_-]+)?\\.webp$`);
 const H264_AAC = 'video/mp4; codecs="avc1.640028, mp4a.40.2"';
 
 /** Words whose colour is judged against the ground they stand on. Each of these has a solid ground. */
@@ -433,14 +439,17 @@ async function screen(browser, base, s) {
             if (file && /^\d+w$/.test(wide || '') && new URL(file, document.baseURI).href === img.currentSrc) own = Number(wide.slice(0, -1));
           }
         }
-        const box = img.getBoundingClientRect();
+        // the space the page gives it, not the space it is painted in: the opening painting is drawn very
+        // slowly nearer, and that must not be read as a picture stretched past its own pixels
+        const box = { width: img.offsetWidth, height: img.offsetHeight };
         // a picture that covers its box is enlarged until both of the box's sides are filled
         const enlarged = getComputedStyle(img).objectFit === 'cover' ? Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight) * (img.naturalWidth / own) : box.width / own;
         const has = 1 / enlarged;
         // A screen finer than two pixels to one shows no more for it, and three quarters of what a screen could
-        // show is not told from the whole of it. The picture behind the heading and the trailer's poster stand
-        // for films and are as large as those are: they need only never be enlarged past their own pixels.
-        const needs = img.closest('.art, .reel') ? 1 : Math.min(window.devicePixelRatio, 2) * 0.75;
+        // show is not told from the whole of it. The painting behind the heading is as wide as the painting
+        // itself (1536 across, 864 upright), and a wider screen enlarges it: at 1920 that is 1.25 to one, which
+        // on a painting is not seen. The trailer's poster stands for a film and is as large as the film is.
+        const needs = img.closest('.art') ? 0.79 : img.closest('.reel') ? 1 : Math.min(window.devicePixelRatio, 2) * 0.75;
         if (has < needs - 0.02) bad.push(`${name}: ${own} pixels wide and shown ${Math.round(box.width)} wide, which is ${has.toFixed(2)} of its pixels to one of the page's; on this screen ${needs} are wanted`);
       }
       return { bad, count: document.images.length };
@@ -627,7 +636,7 @@ async function once(browser, base) {
     await g.context.close();
   });
 
-  await check('the first screen is light: few requests, no script to wait for, and the film waits its turn', async () => {
+  await check('the first screen is light: few requests, no script to wait for, one painting and no film', async () => {
     const g = await open(browser, base, PHONE);
     await g.page.waitForLoadState('networkidle');
     const seen = await g.page.evaluate(() => {
@@ -636,8 +645,7 @@ async function once(browser, base) {
       return {
         scripts: [...document.scripts].filter((sc) => sc.src).length,
         sheets: document.querySelectorAll('link[rel="stylesheet"]').length,
-        // What the page fetches ahead for the game once it is idle is not part of its own weight, and
-        // neither is the film, which is asked for only when everything else has arrived.
+        // What the page fetches ahead for the game once it is idle is not part of its own weight.
         files: entries.filter((e) => !ahead.has(e.name) && !/\/media\//.test(e.name)).map((e) => [e.name.split('/').pop() || 'index.html', e.encodedBodySize || e.transferSize || 0]),
       };
     });
@@ -645,13 +653,21 @@ async function once(browser, base) {
     assert(seen.sheets === 0, 'the home page waits for a style sheet; its styles should be in the page');
     const bytes = seen.files.reduce((n, f) => n + f[1], 0);
     assert(seen.files.length <= 8, `the first screen asks for ${seen.files.length} files: ${seen.files.map((f) => f[0]).join(', ')}`);
-    if (bytes > 0) assert(bytes < 300_000, `the first screen weighs ${Math.round(bytes / 1024)} kB: ${JSON.stringify(seen.files)}`);
-    const early = g.films().filter((f) => f.early);
-    assert(early.length === 0, `the film was asked for before the page had loaded: ${early.map((f) => f.url).join(', ')}`);
-    const films = [...new Set(g.films().map((f) => f.url.split('/').pop()))];
-    assert(films.length <= 1, `more than one film was asked for: ${films.join(', ')}`);
-    if (CHROMIUM) assert(films[0] === 'hero-p.mp4', `an upright phone was given ${JSON.stringify(films)} to play behind the heading`);
-    // Each film is within its weight, and is served a piece at a time, as a phone's browser asks for it.
+    // The page itself and the painting behind the heading are what must arrive before the first screen can be
+    // drawn. The rest of this is what a browser fetches of its own accord for the sections below, soon after.
+    const first = seen.files.filter((f) => /^index\.html$|^hero-(tall|wide)-/.test(f[0])).reduce((n, f) => n + f[1], 0);
+    if (bytes > 0) {
+      assert(first < 260_000, `the page and its painting weigh ${Math.round(first / 1024)} kB: ${JSON.stringify(seen.files.filter((f) => /^index\.html$|^hero-/.test(f[0])))}`);
+      assert(bytes < 340_000, `the first screen weighs ${Math.round(bytes / 1024)} kB: ${JSON.stringify(seen.files)}`);
+    }
+    assert(g.films().length === 0, `a film was fetched by a page nobody had asked for one on: ${g.films().map((f) => f.url).join(', ')}`);
+    // One opening painting, the one for this shape of screen; and no warrior or chapter until it is neared.
+    // In a build each file carries a hash after its name, so they are known by what they begin with.
+    const art = g.requests.map((u) => u.split('/').pop()).filter((f) => PAINTING.test(f));
+    const openings = art.filter((f) => /^hero-/.test(f));
+    assert(openings.length === 1 && /^hero-tall-/.test(openings[0]), `an upright phone fetched ${JSON.stringify(openings)}`);
+    assert(art.length === openings.length, `the first screen fetched artwork it does not show: ${art.filter((f) => !/^hero-/.test(f)).join(', ')}`);
+    // The trailer is within its weight, and is served a piece at a time, as a phone's browser asks for it.
     for (const [file, most] of Object.entries(FILM_BUDGET)) {
       const r = await g.context.request.get(new URL(`media/${file}`, base).href, { headers: { range: 'bytes=0-1' } });
       assert(r.status() === 206, `${file}: asked for its first two bytes, the answer was HTTP ${r.status()}`);
@@ -690,55 +706,29 @@ async function once(browser, base) {
     });
   }
 
-  // A phone on its side has a fine screen and little room: it is given the lighter of the two wide cuts.
-  for (const [s, file] of [[PHONE, 'hero-p.mp4'], [SIDEWAYS, 'hero-l.mp4'], [LAPTOP, 'hero-l.mp4'], [DESKTOP, 'hero-l-1080.mp4']]) {
-    await check(`${s.name}: the picture behind the heading moves, and its button stops and starts it`, async () => {
+  // The painting behind the heading, and the button that holds it still.
+  for (const [s, cut] of [[PHONE, 'hero-tall'], [SIDEWAYS, 'hero-wide'], [TABLET, 'hero-tall'], [LAPTOP, 'hero-wide'], [DESKTOP, 'hero-wide']]) {
+    await check(`${s.name}: the painting behind the heading is the right one, draws slowly nearer, and its button holds it still`, async () => {
       const g = await open(browser, base, s);
       const { page } = g;
-      const can = await canPlay(page, H264);
-      if (CHROMIUM) assert(can, 'this browser says it cannot play H.264, which every current phone and computer can');
-      const began = can
-        ? await page
-            .waitForFunction(() => {
-              const hero = document.getElementById('top');
-              const film = hero.querySelector('.film');
-              return hero.classList.contains('filming') && !film.paused && film.currentTime > 0.2 && getComputedStyle(film).opacity === '1';
-            }, null, { timeout: 20000 })
-            .then(() => true, () => false)
-        : false;
-      if (!began) {
-        assert(!CHROMIUM, 'the picture behind the heading never began to move');
-        // Without a decoder the page must simply stand still: no button, the picture in its place.
-        await page.waitForTimeout(can ? 0 : 1200);
-        const still = await page.evaluate(() => {
-          const art = document.querySelector('.hero .art img');
-          return { art: art.complete && art.naturalWidth > 0, filming: document.getElementById('top').classList.contains('filming') };
-        });
-        assert(still.art && !still.filming, `the picture does not stand in its place: ${JSON.stringify(still)}`);
-        if (!can) assert(g.films().length === 0, 'a film was asked for by a browser that says it cannot play one');
-        note(can ? 'this browser did not play the film on this machine; the picture stands still in its place' : 'this browser has no decoder for the film on this machine; the picture stands still');
-        g.noProblems();
-        await g.context.close();
-        return;
-      }
       const state = () =>
         page.evaluate(() => {
           const hero = document.getElementById('top');
-          const film = hero.querySelector('.film');
+          const img = hero.querySelector('.art img');
           const button = document.getElementById('motion');
           const box = (el) => {
             const r = el.getBoundingClientRect();
             return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
           };
+          const moving = img.getAnimations ? img.getAnimations().filter((an) => an.playState === 'running') : [];
           return {
-            src: film.currentSrc,
-            attr: film.getAttribute('src'),
-            paused: film.paused,
-            muted: film.muted,
-            loop: film.loop,
-            inline: film.hasAttribute('playsinline'),
-            shape: [film.videoWidth, film.videoHeight],
-            filming: hero.classList.contains('filming'),
+            src: img.currentSrc,
+            here: img.complete && img.naturalWidth > 0,
+            file: [img.naturalWidth, img.naturalHeight],
+            // the painting is drawn slowly nearer: it is wider than the space it is given, and only by that
+            painted: [Math.round(img.getBoundingClientRect().width), Math.round(img.offsetWidth)],
+            moving: moving.length,
+            still: hero.classList.contains('still'),
             label: button.getAttribute('aria-label'),
             shown: !button.hidden && button.getBoundingClientRect().width > 0,
             button: box(button),
@@ -754,7 +744,7 @@ async function once(browser, base) {
             ].map(([el, at]) => [el.textContent.trim().replace(/\s+/g, ' ').slice(0, 24), at]),
             kept: (() => {
               try {
-                return localStorage.getItem('gandiva.site.film');
+                return localStorage.getItem('gandiva.site.motion');
               } catch {
                 return 'refused';
               }
@@ -763,84 +753,60 @@ async function once(browser, base) {
           };
         });
       let now = await state();
-      assert(now.src.endsWith(`/media/${file}`), `this screen was given ${now.src.split('/').pop()} to play, not ${file}`);
-      assert(now.muted && now.loop && now.inline, `the film must be silent, go round, and stay in the page: ${JSON.stringify({ muted: now.muted, loop: now.loop, inline: now.inline })}`);
-      assert(now.shape[0] > 0 && now.shape[0] > now.shape[1] === s.width > s.height, `the film is ${now.shape.join('x')} on a screen of ${s.width}x${s.height}`);
-      assert(now.shown && now.label === 'Pause the moving picture', `the button to stop it: ${JSON.stringify({ shown: now.shown, label: now.label })}`);
+      assert(now.here, 'the painting behind the heading did not arrive');
+      assert(cutOf(cut).test(now.src), `this screen was given ${now.src.split('/').pop()}, not a cut of ${cut}`);
+      assert(now.file[0] > now.file[1] === (cut === 'hero-wide'), `${cut} came as ${now.file.join('x')}`);
+      assert(now.moving === 1 && !now.still, `the painting does not move: ${JSON.stringify({ moving: now.moving, still: now.still })}`);
+      assert(now.painted[0] >= now.painted[1] && now.painted[0] <= Math.round(now.painted[1] * 1.07), `the painting is painted ${now.painted[0]} wide in a space of ${now.painted[1]}`);
+      assert(now.shown && now.label === 'Hold the picture still', `the button to hold it still: ${JSON.stringify({ shown: now.shown, label: now.label })}`);
       const b = now.button;
       assert(b.right - b.left >= 43.5 && b.bottom - b.top >= 43.5, `the button is ${Math.round(b.right - b.left)}x${Math.round(b.bottom - b.top)}`);
       assert(b.left >= 0 && b.top >= 0 && b.right <= now.screen[0] && b.bottom <= now.screen[1], 'the button is not wholly on the first screen');
       const under = now.others.filter(([, o]) => o.left < b.right && b.left < o.right && o.top < b.bottom && b.top < o.bottom).map(([name]) => name);
       assert(under.length === 0, `the button lies over: ${under.join(', ')}`);
-      await g.shot(`${s.name.replaceAll(' ', '-')}-film`);
+      await g.shot(`${s.name.replaceAll(' ', '-')}-hero`);
 
-      // stop it
+      // hold it still
       await page.locator('#motion').click();
-      await page.waitForFunction(() => document.querySelector('.film').paused);
+      await page.waitForFunction(() => document.getElementById('top').classList.contains('still'));
       now = await state();
-      assert(now.label === 'Play the moving picture' && now.kept === 'off', `after stopping it: ${JSON.stringify({ label: now.label, kept: now.kept })}`);
+      assert(now.moving === 0 && now.label === 'Let the picture move again' && now.kept === 'off', `after holding it still: ${JSON.stringify({ moving: now.moving, label: now.label, kept: now.kept })}`);
+      assert(now.painted[0] === now.painted[1], `held still, the painting is painted ${now.painted[0]} wide in a space of ${now.painted[1]}`);
 
-      // the choice is kept: on the next visit nothing is fetched, and the button offers it again
-      g.asked.length = 0;
+      // the choice is kept: on the next visit it stands still, and the button offers it again
       await page.reload({ waitUntil: 'load' });
-      await page.waitForTimeout(900);
+      await page.waitForFunction(() => !document.getElementById('motion').hidden);
       now = await state();
-      assert(g.films().length === 0 && !now.attr && !now.filming, `a film was fetched for a reader who had stopped it: ${JSON.stringify({ asked: g.films().length, src: now.attr })}`);
-      assert(now.shown && now.label === 'Play the moving picture', 'the button to start it again is not offered');
+      assert(now.still && now.moving === 0, `the picture moved for a reader who had held it still: ${JSON.stringify({ still: now.still, moving: now.moving })}`);
+      assert(now.shown && now.label === 'Let the picture move again', 'the button to let it move again is not offered');
 
-      // start it again
+      // let it move again
       await page.locator('#motion').click();
-      await page.waitForFunction(() => document.getElementById('top').classList.contains('filming') && !document.querySelector('.film').paused && document.querySelector('.film').currentTime > 0.1, null, { timeout: 20000 });
+      await page.waitForFunction(() => !document.getElementById('top').classList.contains('still'));
       now = await state();
-      assert(now.label === 'Pause the moving picture' && now.kept === 'on' && now.src.endsWith(`/media/${file}`), `after starting it again: ${JSON.stringify({ label: now.label, kept: now.kept, src: now.src })}`);
-
-      // out of sight it rests, and it goes on when it is back
-      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-      await page.waitForFunction(() => document.querySelector('.film').paused);
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      await page.waitForFunction(() => !document.querySelector('.film').paused);
+      assert(now.moving === 1 && now.label === 'Hold the picture still' && now.kept === 'on', `after letting it move again: ${JSON.stringify({ moving: now.moving, label: now.label, kept: now.kept })}`);
       g.noProblems();
       await g.context.close();
     });
   }
 
-  await check('the moving picture is done without: for stillness, on a spared or slow connection, and when it cannot be played', async () => {
-    const still = async (who, options) => {
-      const g = await open(browser, base, { ...PHONE, ...options });
-      await g.page.waitForTimeout(1200);
-      const seen = await g.page.evaluate(() => {
-        const art = document.querySelector('.hero .art img');
-        return {
-          src: document.querySelector('.film').getAttribute('src'),
-          button: !document.getElementById('motion').hidden,
-          filming: document.getElementById('top').classList.contains('filming'),
-          art: art.complete && art.naturalWidth > 0,
-        };
-      });
-      assert(g.films().length === 0, `${who}: the film was asked for all the same (${g.films().map((f) => f.url.split('/').pop()).join(', ')})`);
-      assert(!seen.src && !seen.button && !seen.filming && seen.art, `${who}: ${JSON.stringify(seen)}`);
-      g.noProblems();
-      await g.context.close();
-    };
-    const line = (about) => (page) =>
-      page.addInitScript((c) => {
-        Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => c });
-      }, about);
-    await still('a reader who has asked for stillness', { motion: 'reduce' });
-    await still('a connection that is being spared', { before: line({ saveData: true, effectiveType: '4g' }) });
-    await still('a slow connection', { before: line({ saveData: false, effectiveType: '3g' }) });
-    await still('a very slow connection', { before: line({ saveData: false, effectiveType: 'slow-2g' }) });
-
-    // A file that arrives and is no film: the picture stays, and no button is left behind.
-    const g = await open(browser, null, { ...PHONE, before: notAFilm(/\/media\/hero-[^/]+\.mp4$/) });
-    await g.page.goto(base, { waitUntil: 'load' });
-    if (await canPlay(g.page, H264)) {
-      const gaveUp = await g.page.waitForFunction(() => document.querySelector('.film').error !== null, null, { timeout: 15000 }).then(() => true, () => false);
-      if (CHROMIUM) assert(gaveUp, 'a file that is no film raised no error');
-      const seen = await g.page.evaluate(() => ({ button: !document.getElementById('motion').hidden, filming: document.getElementById('top').classList.contains('filming') }));
-      assert(!seen.button && !seen.filming, `after a film that cannot be played: ${JSON.stringify(seen)}`);
-    }
-    if (CHROMIUM) g.noProblems();
+  await check('a reader who has asked for stillness is given a painting that does not move, and no button', async () => {
+    const g = await open(browser, base, { ...PHONE, motion: 'reduce' });
+    await g.page.waitForTimeout(600);
+    const seen = await g.page.evaluate(() => {
+      const img = document.querySelector('.hero .art img');
+      return {
+        here: img.complete && img.naturalWidth > 0,
+        moving: img.getAnimations ? img.getAnimations().filter((an) => an.playState === 'running').length : 0,
+        painted: [Math.round(img.getBoundingClientRect().width), Math.round(img.offsetWidth)],
+        button: !document.getElementById('motion').hidden,
+      };
+    });
+    assert(seen.here, 'the painting did not arrive');
+    assert(seen.moving === 0 && seen.painted[0] === seen.painted[1], `the painting moved all the same: ${JSON.stringify(seen)}`);
+    assert(!seen.button, 'a button to stop a picture that never moves was offered');
+    assert(g.films().length === 0, `a film was fetched all the same: ${g.films().map((f) => f.url.split('/').pop()).join(', ')}`);
+    g.noProblems();
     await g.context.close();
   });
 
@@ -906,7 +872,7 @@ async function once(browser, base) {
           length: v.duration,
           klass: reel.className,
           box: [r.width, r.height],
-          behind: document.querySelector('.film').paused,
+          behind: (document.querySelector('.hero .art img').getAnimations() || []).every((an) => an.playState !== 'running'),
           screen: [window.innerWidth, window.innerHeight],
         };
       });
@@ -918,7 +884,7 @@ async function once(browser, base) {
       assert(now.box[0] <= now.screen[0] && now.box[1] <= now.screen[1], `playing, the trailer is ${now.box.map(Math.round).join('x')} on a screen of ${now.screen.join('x')}`);
       assert(Math.abs(now.box[1] - before.box[1]) < 1.5, `the frame changed height when the trailer began: ${before.box[1]} to ${now.box[1]}`);
       assert(String(Math.round(now.length)) === before.says.match(/\d+/)[0], `the trailer plays for ${now.length} seconds; the poster says ${before.says}`);
-      assert(now.behind, 'the picture behind the heading goes on moving while the trailer plays');
+      assert(now.behind, 'the painting behind the heading goes on moving while the trailer plays');
       await g.shot(`${s.name.replaceAll(' ', '-')}-trailer`);
       await page.evaluate(() => document.querySelector('#reel video').pause());
       g.noProblems();
@@ -1220,7 +1186,7 @@ async function once(browser, base) {
         icon: document.querySelector('link[rel="apple-touch-icon"]')?.href,
         manifest: document.querySelector('link[rel="manifest"]')?.href,
         // each picture the page asks for early must be one the page then uses
-        early: sets.filter((u) => !all('.hero .art source').some((s) => s.srcset.split(',').some((c) => new URL(c.trim().split(/\s+/)[0], document.baseURI).href === u))),
+        early: sets.filter((u) => !all('.hero .art source, .hero .art img').some((s) => (s.getAttribute('srcset') || '').split(',').some((c) => new URL(c.trim().split(/\s+/)[0], document.baseURI).href === u))),
         card: document.querySelector('meta[property="og:image"]')?.content ?? '',
         told: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent),
       };

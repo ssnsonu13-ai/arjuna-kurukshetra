@@ -231,7 +231,7 @@ function* supratika(s: Story): Script {
   }
   s.rouse(foot);
   s.rouse(ours);
-  const stopBar = bossBar(s, 'Bhagadatta on Supratika', 'भगदत्त', boss);
+  const stopBar = bossBar(s, 'Bhagadatta on Supratika', 'भगदत्त', boss, 'bhagadatta');
   const tag = s.tag(boss, 'Supratika', boss.height + 1.2);
   s.objective('Bring down Supratika');
   s.hint(

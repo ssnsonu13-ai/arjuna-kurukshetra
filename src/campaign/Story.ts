@@ -185,6 +185,7 @@ export class Story {
       title: meta.title,
       deva: meta.deva,
       sub: stageName,
+      chapter: meta.index,
     });
     this.game.audio.gong();
     let t = 0;

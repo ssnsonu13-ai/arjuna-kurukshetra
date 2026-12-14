@@ -40,8 +40,8 @@
       as="image"
       type="image/webp"
       media="(orientation: portrait)"
-      href="./site/img/hero-p-720.webp"
-      imagesrcset="./site/img/hero-p-720.webp 720w, ./site/img/hero-p-1080.webp 1080w"
+      href="./paintings/web/hero-tall-648.webp"
+      imagesrcset="./paintings/web/hero-tall-432.webp 432w, ./paintings/web/hero-tall-648.webp 648w, ./paintings/web/hero-tall-864.webp 864w"
       imagesizes="max(100vw, 56.25vh)"
       fetchpriority="high"
     />
@@ -50,8 +50,8 @@
       as="image"
       type="image/webp"
       media="(orientation: landscape)"
-      href="./site/img/hero-l-1280.webp"
-      imagesrcset="./site/img/hero-l-1280.webp 1280w, ./site/img/hero-l-1920.webp 1920w"
+      href="./paintings/web/hero-wide-1152.webp"
+      imagesrcset="./paintings/web/hero-wide-768.webp 768w, ./paintings/web/hero-wide-1152.webp 1152w, ./paintings/web/hero-wide-1536.webp 1536w"
       imagesizes="max(100vw, 177.78vh)"
       fetchpriority="high"
     />
@@ -336,7 +336,6 @@
         }
       }
       .hero .art,
-      .hero .film,
       .hero .shade {
         position: absolute;
         inset: 0;
@@ -346,21 +345,38 @@
       .hero .art {
         z-index: -3;
       }
-      .hero .art img,
-      .hero .film {
+      .hero .art img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: 62% 50%;
+        /* the chariot is on the right of the painting, and stays whole on a screen less wide than the painting */
+        object-position: 70% 50%;
       }
-      /* The same view, moving. It is laid over the picture once it has begun to play (see the script). */
-      .hero .film {
-        z-index: -2;
-        opacity: 0;
-        transition: opacity 0.9s ease;
+      /*
+       * The painting draws very slowly nearer, half a minute out and half a minute back. Nothing is loaded for
+       * this and nothing is laid over the picture: it is the picture itself, moved by the browser's compositor.
+       * A reader who has asked for stillness never sees it move, and the button at the corner holds it still
+       * for anyone else (see the script).
+       */
+      @keyframes hero-push {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.06);
+        }
       }
-      .hero.filming .film {
-        opacity: 1;
+      @media (prefers-reduced-motion: no-preference) {
+        .hero .art img {
+          animation: hero-push 52s ease-in-out infinite alternate;
+        }
+      }
+      .hero.still .art img {
+        animation: none;
+      }
+      /* while the trailer plays, one moving picture at a time */
+      .hero.resting .art img {
+        animation-play-state: paused;
       }
       .hero .shade {
         z-index: -1;
@@ -495,8 +511,7 @@
       }
       /* An upright screen: the name over the sky, the chariot in the middle, the way in at the foot. */
       @media (orientation: portrait) {
-        .hero .art img,
-        .hero .film {
+        .hero .art img {
           object-position: 50% 50%;
         }
         .hero .shade {
@@ -1479,28 +1494,22 @@
           <source
             media="(orientation: portrait)"
             type="image/webp"
-            srcset="./site/img/hero-p-720.webp 720w, ./site/img/hero-p-1080.webp 1080w"
+            srcset="./paintings/web/hero-tall-432.webp 432w, ./paintings/web/hero-tall-648.webp 648w, ./paintings/web/hero-tall-864.webp 864w"
             sizes="max(100vw, 56.25vh)"
-            width="1080"
-            height="1920"
-          />
-          <source
-            type="image/webp"
-            srcset="./site/img/hero-l-1280.webp 1280w, ./site/img/hero-l-1920.webp 1920w"
-            sizes="max(100vw, 177.78vh)"
-            width="1920"
-            height="1080"
+            width="864"
+            height="1536"
           />
           <img
-            src="./site/img/hero-1280.jpg"
-            width="1280"
-            height="720"
-            alt="Dawn on the field of Kurukshetra. Arjuna stands in his chariot behind Krishna, who holds the reins of four white horses. The sun is rising ahead of them, beside a red banner that bears an ape, and lines of soldiers wait on either hand."
+            src="./paintings/web/hero-wide-1152.webp"
+            srcset="./paintings/web/hero-wide-768.webp 768w, ./paintings/web/hero-wide-1152.webp 1152w, ./paintings/web/hero-wide-1536.webp 1536w"
+            sizes="max(100vw, 177.78vh)"
+            width="1536"
+            height="864"
+            alt="Arjuna and Krishna ride across the plain beneath the Hanuman banner."
             fetchpriority="high"
             decoding="async"
           />
         </picture>
-        <video class="film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" disablepictureinpicture disableremoteplayback></video>
         <div class="shade" aria-hidden="true"></div>
         <div class="wrap lock">
           <p class="deva" lang="sa">गाण्डीव</p>
@@ -1534,7 +1543,7 @@
             })();
           </script>
         </div>
-        <button class="motion" id="motion" type="button" aria-label="Pause the moving picture" hidden>
+        <button class="motion" id="motion" type="button" aria-label="Hold the picture still" hidden>
           <svg class="to-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor" /></svg>
           <svg class="to-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor" /></svg>
         </button>
@@ -1563,7 +1572,7 @@
               <span class="len">Play the trailer · 55 seconds</span>
             </a>
           </div>
-          <p class="note">With sound. Every picture in it was recorded from the game itself.</p>
+          <p class="note">With sound. What moves in it was recorded from the game; the still paintings are the ones on this page.</p>
         </div>
       </section>
 
@@ -1677,7 +1686,7 @@
           <ul class="cast strip">
             <li class="c-arjuna">
               <div class="face">
-                <img class="figure" src="./site/img/cast-arjuna-480.webp" srcset="./site/img/cast-arjuna-240.webp 240w, ./site/img/cast-arjuna-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Arjuna: dark-skinned, in golden armour and a tall golden diadem, with the long bow Gandiva in his left hand." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/arjuna-600.webp" srcset="./paintings/web/arjuna-300.webp 300w, ./paintings/web/arjuna-600.webp 600w, ./paintings/web/arjuna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Arjuna stands beneath the Hanuman banner with Gandiva in his hand." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-kapi.webp" width="144" height="198" alt="His banner: a golden ape on red." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1689,7 +1698,7 @@
             </li>
             <li class="c-krishna">
               <div class="face">
-                <img class="figure" src="./site/img/cast-krishna-480.webp" srcset="./site/img/cast-krishna-240.webp 240w, ./site/img/cast-krishna-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Krishna: dark blue, in yellow silk, with a garland across his chest and a peacock feather in his crown." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/krishna-600.webp" srcset="./paintings/web/krishna-300.webp 300w, ./paintings/web/krishna-600.webp 600w, ./paintings/web/krishna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Krishna holds the reins of four white horses at sunrise." loading="lazy" decoding="async" />
               </div>
               <div class="who">
                 <p class="label">Your charioteer</p>
@@ -1700,7 +1709,7 @@
             </li>
             <li class="c-bhishma">
               <div class="face">
-                <img class="figure" src="./site/img/cast-bhishma-480.webp" srcset="./site/img/cast-bhishma-240.webp 240w, ./site/img/cast-bhishma-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Bhishma: an old man with white hair and a white beard, in a white head-dress and silver mail, holding a bow." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/bhishma-600.webp" srcset="./paintings/web/bhishma-300.webp 300w, ./paintings/web/bhishma-600.webp 600w, ./paintings/web/bhishma-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="White-bearded Bhishma stands beneath a palm and five stars." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-palmyra.webp" width="144" height="198" alt="His banner: a golden palmyra palm under five stars, on blue." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1712,7 +1721,7 @@
             </li>
             <li class="c-bhagadatta">
               <div class="face">
-                <img class="figure" src="./site/img/cast-bhagadatta-480.webp" srcset="./site/img/cast-bhagadatta-240.webp 240w, ./site/img/cast-bhagadatta-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Bhagadatta: a grey-bearded king in gold and green." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/bhagadatta-600.webp" srcset="./paintings/web/bhagadatta-300.webp 300w, ./paintings/web/bhagadatta-600.webp 600w, ./paintings/web/bhagadatta-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="King Bhagadatta rides Supratika, an elephant in red and gold." loading="lazy" decoding="async" />
               </div>
               <div class="who">
                 <p class="label">The twelfth day</p>
@@ -1723,7 +1732,7 @@
             </li>
             <li class="c-jayadratha">
               <div class="face">
-                <img class="figure" src="./site/img/cast-jayadratha-480.webp" srcset="./site/img/cast-jayadratha-240.webp 240w, ./site/img/cast-jayadratha-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Jayadratha: black-bearded, in grey mail and a silver crown, holding a bow." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/jayadratha-600.webp" srcset="./paintings/web/jayadratha-300.webp 300w, ./paintings/web/jayadratha-600.webp 600w, ./paintings/web/jayadratha-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Jayadratha stands behind his guards under a silver boar banner." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-boar.webp" width="144" height="198" alt="His banner: a silver boar on purple." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1735,7 +1744,7 @@
             </li>
             <li class="c-karna">
               <div class="face">
-                <img class="figure" src="./site/img/cast-karna-480.webp" srcset="./site/img/cast-karna-240.webp 240w, ./site/img/cast-karna-480.webp 480w" sizes="(min-width: 48rem) 18rem, 62vw" width="480" height="640" alt="Karna: in a golden crown and a golden breastplate over red, holding the dark bow Vijaya." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/karna-600.webp" srcset="./paintings/web/karna-300.webp 300w, ./paintings/web/karna-600.webp 600w, ./paintings/web/karna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Karna stands in crimson and bronze under a golden rope banner." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-rope.webp" width="144" height="198" alt="His banner: an elephant's rope of gold on dark red." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1771,8 +1780,7 @@
                 <p class="best" hidden></p>
               </div>
               <picture>
-                <source type="image/webp" srcset="./site/img/ch1-640.webp 640w, ./site/img/ch1-1280.webp 1280w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" />
-                <img src="./site/img/ch1-1280.jpg" width="1280" height="720" alt="Seen from behind, the chariot of Arjuna and Krishna stands on open ground. Far ahead, a host of soldiers and chariots stretches across the field." loading="lazy" decoding="async" />
+                <img src="./paintings/web/ch1-1152.webp" srcset="./paintings/web/ch1-768.webp 768w, ./paintings/web/ch1-1152.webp 1152w, ./paintings/web/ch1-1536.webp 1536w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" width="1536" height="864" alt="Arjuna lowers his bow as Krishna turns to him between two armies." loading="lazy" decoding="async" />
               </picture>
             </li>
             <li>
@@ -1785,8 +1793,7 @@
                 <p class="best" hidden></p>
               </div>
               <picture>
-                <source type="image/webp" srcset="./site/img/ch2-640.webp 640w, ./site/img/ch2-1280.webp 1280w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" />
-                <img src="./site/img/ch2-1280.jpg" width="1280" height="720" alt="Under a red evening sky, Bhishma lies on a bed of arrows that hold his body off the ground, beside his chariot." loading="lazy" decoding="async" />
+                <img src="./paintings/web/ch2-1152.webp" srcset="./paintings/web/ch2-768.webp 768w, ./paintings/web/ch2-1152.webp 1152w, ./paintings/web/ch2-1536.webp 1536w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" width="1536" height="864" alt="The armies fall silent around Bhishma on his bed of arrows." loading="lazy" decoding="async" />
               </picture>
             </li>
             <li>
@@ -1799,8 +1806,7 @@
                 <p class="best" hidden></p>
               </div>
               <picture>
-                <source type="image/webp" srcset="./site/img/ch3-640.webp 640w, ./site/img/ch3-1280.webp 1280w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" />
-                <img src="./site/img/ch3-1280.jpg" width="1280" height="720" alt="Bhagadatta rides the war elephant Supratika, which lifts its trunk. Behind them stand bowmen in crimson." loading="lazy" decoding="async" />
+                <img src="./paintings/web/ch3-1152.webp" srcset="./paintings/web/ch3-768.webp 768w, ./paintings/web/ch3-1152.webp 1152w, ./paintings/web/ch3-1536.webp 1536w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" width="1536" height="864" alt="Bhagadatta and Supratika face Arjuna as chariots close in." loading="lazy" decoding="async" />
               </picture>
             </li>
             <li>
@@ -1813,8 +1819,7 @@
                 <p class="best" hidden></p>
               </div>
               <picture>
-                <source type="image/webp" srcset="./site/img/ch4-640.webp 640w, ./site/img/ch4-1280.webp 1280w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" />
-                <img src="./site/img/ch4-1280.jpg" width="1280" height="720" alt="Under a red sky at the end of the day, Arjuna's chariot faces an overturned chariot. Soldiers in crimson stand on either side, and the tents of the Kuru host lie behind." loading="lazy" decoding="async" />
+                <img src="./paintings/web/ch4-1152.webp" srcset="./paintings/web/ch4-768.webp 768w, ./paintings/web/ch4-1152.webp 1152w, ./paintings/web/ch4-1536.webp 1536w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" width="1536" height="864" alt="Arjuna pursues the silver boar banner as a red sun reflects in a pond." loading="lazy" decoding="async" />
               </picture>
             </li>
             <li>
@@ -1827,8 +1832,7 @@
                 <p class="best" hidden></p>
               </div>
               <picture>
-                <source type="image/webp" srcset="./site/img/ch5-640.webp 640w, ./site/img/ch5-1280.webp 1280w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" />
-                <img src="./site/img/ch5-1280.jpg" width="1280" height="720" alt="Karna, on the ground beside his chariot, raises a hand and asks Arjuna to wait while he lifts the sunken wheel." loading="lazy" decoding="async" />
+                <img src="./paintings/web/ch5-1152.webp" srcset="./paintings/web/ch5-768.webp 768w, ./paintings/web/ch5-1152.webp 1152w, ./paintings/web/ch5-1536.webp 1536w" sizes="(min-width: 76rem) 40rem, (min-width: 48rem) 50vw, 84vw" width="1536" height="864" alt="Karna struggles to free a sunken wheel while Arjuna and Krishna wait." loading="lazy" decoding="async" />
               </picture>
             </li>
           </ol>
@@ -1978,7 +1982,7 @@
           <div class="head">
             <p class="label">Open source</p>
             <h2 id="h-made">Making</h2>
-            <p class="lead">No pictures and no recordings are stored in the game. The field, the figures, the banners and every sound are made by code when the page opens.</p>
+            <p class="lead">Nothing is recorded in the game itself: the field, the figures, the banners and every sound are made by code as you play. The paintings on these pages were made by its creator with ChatGPT’s image generator.</p>
           </div>
           <div class="text">
             <p>It is written in TypeScript on three.js, and the whole of it is open: the code, the tests, the design notes and the checks on the sources. It was made by <a href="https://github.com/ssnsonu13-ai">ssnsonu13-ai</a> with the help of Claude, Anthropic's AI model.</p>
@@ -2060,85 +2064,34 @@
           for (var n = 0; n < lists.length; n++) near.observe(lists[n]);
         }
 
-        // The picture behind the heading, moving. It is fetched only when the page has finished loading, never
-        // on a connection that is slow or being spared, and never for a reader who has asked for stillness.
-        var film = hero && hero.querySelector('.film');
+        // The painting behind the heading draws slowly nearer. The movement belongs to the browser (see the
+        // styles above): nothing is fetched for it, and a reader who has asked for stillness never sees it. It
+        // rests while the trailer plays, and the button at the corner holds it still for good, in this browser.
         var toggle = doc.getElementById('motion');
         var filmBusy = false; // the trailer is playing: one moving picture at a time
         (function () {
-          if (!film || !toggle || !film.canPlayType || !film.canPlayType('video/mp4; codecs="avc1.640028"')) return;
-          var net = navigator.connection || {};
-          if (media('(prefers-reduced-motion: reduce)').matches || net.saveData || /(^|-)[23]g$/.test(net.effectiveType || '')) return;
-          var upright = media('(orientation: portrait)');
+          if (!hero || !toggle) return;
+          if (media('(prefers-reduced-motion: reduce)').matches) return; // nothing moves, so there is nothing to stop
           var wanted = true;
           try {
-            wanted = localStorage.getItem('gandiva.site.film') !== 'off';
+            wanted = localStorage.getItem('gandiva.site.motion') !== 'off';
           } catch (e) {}
-          var onScreen = true;
-          var loaded = '';
-          var choose = function () {
-            if (upright.matches) return 'hero-p';
-            // the sharper cut is for a screen with the room to show it: a phone on its side, however fine its
-            // screen, is given the lighter one
-            var roomy = Math.min(window.innerWidth, window.innerHeight) >= 600;
-            return roomy && window.innerWidth * (window.devicePixelRatio || 1) >= 1600 ? 'hero-l-1080' : 'hero-l';
-          };
-          var sync = function () {
-            if (!loaded) return;
-            if (wanted && onScreen && !filmBusy && !doc.hidden) {
-              var playing = film.play();
-              if (playing && playing.catch) playing.catch(function () {});
-            } else {
-              film.pause();
-            }
-          };
-          var load = function () {
-            var name = choose();
-            if (name === loaded) return;
-            loaded = name;
-            hero.classList.remove('filming');
-            film.src = './media/' + name + '.mp4';
-            sync();
-          };
-          var label = function () {
+          var apply = function () {
+            hero.classList.toggle('still', !wanted);
+            hero.classList.toggle('resting', filmBusy);
             toggle.classList.toggle('paused', !wanted);
-            toggle.setAttribute('aria-label', wanted ? 'Pause the moving picture' : 'Play the moving picture');
+            toggle.setAttribute('aria-label', wanted ? 'Hold the picture still' : 'Let the picture move again');
           };
-          film.addEventListener('playing', function () {
-            hero.classList.add('filming');
-            toggle.hidden = false;
-          });
-          film.addEventListener('error', function () {
-            hero.classList.remove('filming');
-            toggle.hidden = true;
-          });
           toggle.addEventListener('click', function () {
             wanted = !wanted;
             try {
-              localStorage.setItem('gandiva.site.film', wanted ? 'on' : 'off');
+              localStorage.setItem('gandiva.site.motion', wanted ? 'on' : 'off');
             } catch (e) {}
-            label();
-            if (wanted && !loaded) load();
-            else sync();
+            apply();
           });
-          label();
-          listen(upright, function () {
-            if (loaded) load();
-          });
-          doc.addEventListener('visibilitychange', sync);
-          if (window.IntersectionObserver) {
-            new IntersectionObserver(function (entries) {
-              onScreen = entries[0].isIntersecting;
-              sync();
-            }).observe(hero);
-          }
-          hero.addEventListener('gandiva:film', sync);
-          var start = function () {
-            if (wanted) setTimeout(load, 250);
-            else toggle.hidden = false; // paused on an earlier visit: offer it again
-          };
-          if (doc.readyState === 'complete') start();
-          else window.addEventListener('load', start);
+          hero.addEventListener('gandiva:film', apply);
+          apply();
+          toggle.hidden = false;
         })();
 
         // The trailer. The poster is a plain link to the file; with scripts it becomes a player in its place.

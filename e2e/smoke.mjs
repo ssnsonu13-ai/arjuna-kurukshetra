@@ -57,6 +57,11 @@ async function check(name, fn) {
   }
 }
 
+/** A line printed under the check that is running, where a number is worth seeing. */
+function note(text) {
+  console.log(`        (${text})`);
+}
+
 /** Messages a software-rendered headless browser prints that say nothing about the game. */
 const NOISE = /GPU stall due to ReadPixels|Automatic fallback to software WebGL|swiftshader|GroupMarkerNotSet/i;
 
@@ -123,6 +128,191 @@ async function playChapter(game, chapter, limit = 1500) {
   }
   await game.auto(false);
   return t;
+}
+
+/**
+ * The paintings. Each is checked where the game shows it: behind the loading screen, in the list of
+ * chapters, in the Codex, on the card that opens a chapter, and beside the words of whoever speaks.
+ */
+async function paintings(browser, base) {
+  for (const [name, width, height, cut, other] of [
+    ['wide', 1280, 720, 'hero-wide', 'hero-tall'],
+    ['upright', 390, 844, 'hero-tall', 'hero-wide'],
+  ]) {
+    await check(`${name}: the loading screen stands on the opening painting, and only its own cut is fetched`, async () => {
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: name === 'upright', isMobile: name === 'upright' });
+      const page = await context.newPage();
+      const asked = [];
+      page.on('request', (r) => asked.push(r.url().split('/').pop()));
+      await page.goto(`${base}?quality=low`, { waitUntil: 'commit' });
+      // the painting is asked for in the head, so it is here long before the game is
+      await page.waitForFunction(() => {
+        const img = document.querySelector('#opening img');
+        return img && img.complete && img.naturalWidth > 0;
+      }, null, { timeout: 30_000 });
+      const seen = await page.evaluate(() => {
+        const img = document.querySelector('#opening img');
+        const box = img.getBoundingClientRect();
+        const veil = getComputedStyle(document.getElementById('boot')).backgroundImage;
+        return { src: img.currentSrc.split('/').pop(), shape: [img.naturalWidth, img.naturalHeight], box: [Math.round(box.width), Math.round(box.height)], fit: getComputedStyle(img).objectFit, veil: /rgba\(/.test(veil) };
+      });
+      assert(seen.src.startsWith(cut), `this screen was given ${seen.src}, not a cut of ${cut}`);
+      assert(seen.shape[0] > seen.shape[1] === (cut === 'hero-wide'), `${cut} came as ${seen.shape.join('x')}`);
+      equal(seen.fit, 'cover', 'the painting fills the screen');
+      assert(seen.box[0] === width && seen.box[1] === height, `the painting is ${seen.box.join('x')} on a screen of ${width}x${height}`);
+      assert(seen.veil, 'the loading screen is a wall, not a veil: the painting cannot be seen behind it');
+      const strays = asked.filter((f) => f.startsWith(other));
+      assert(strays.length === 0, `the other opening painting was fetched as well: ${strays.join(', ')}`);
+      await context.close();
+    });
+  }
+
+  const g = await open(browser, base, { width: 1280, height: 720 });
+
+  await check('desktop: the list of chapters carries the five paintings, in order', async () => {
+    await g.click('Chapters');
+    equal((await g.snap()).screen, 'chapters', 'screen');
+    // the paintings of the cards further down arrive as the list is scrolled, so the list is scrolled
+    await g.page.evaluate(() => {
+      const panel = document.querySelector('.menus .panel');
+      if (panel) panel.scrollTop = panel.scrollHeight;
+    });
+    await g.page.waitForFunction(() => [...document.querySelectorAll('.chapter .ch-art')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20_000 });
+    const cards = await g.page.$$eval('.menus .chapter', (list) =>
+      list.map((card) => {
+        const img = card.querySelector('.ch-art');
+        const box = img.getBoundingClientRect();
+        return { numeral: card.querySelector('.ch-num').textContent.trim(), title: card.querySelector('.ch-title').textContent.trim(), src: img.currentSrc.split('/').pop(), wide: Math.round(box.width), alt: img.alt, lazy: img.loading };
+      }),
+    );
+    equal(cards.length, 5, 'chapters');
+    cards.forEach((c, i) => {
+      assert(c.src.startsWith(`ch${i + 1}-`), `chapter ${c.numeral} (${c.title}) shows ${c.src}`);
+      // the thumbnail cut, unless the whole painting was already fetched for the chapter about to be played
+      assert(/^ch\d-(384|1152|1536)-/.test(c.src), `the list fetched ${c.src}; the thumbnail cut was expected`);
+      assert(c.wide >= 100 && c.wide <= 190, `the thumbnail is ${c.wide} wide`);
+      equal(c.alt, '', `the thumbnail beside "${c.title}" repeats what the card already says`);
+    });
+    equal(cards.map((c) => c.numeral).join(' '), 'I II III IV V', 'the order of the chapters');
+    const thumbs = cards.filter((c) => /-384-/.test(c.src)).length;
+    assert(thumbs >= 4, `only ${thumbs} of the five chapters are shown from the thumbnail cut`);
+    await g.shot('desktop-chapters-art');
+    await g.click('Back');
+    g.noProblems();
+  });
+
+  await check('desktop: the Codex shows the seven warriors as they are painted, Drona among them', async () => {
+    await g.click('Codex');
+    const want = { Arjuna: ['Arjuna'], Krishna: ['Krishna'], 'Those He Faces': ['Bhishma', 'Drona', 'Bhagadatta', 'Jayadratha', 'Karna'] };
+    for (const [entry, names] of Object.entries(want)) {
+      await g.page.locator('.menus .codex-list button', { hasText: entry }).first().click();
+      await g.page.waitForFunction(() => [...document.querySelectorAll('.codex-art img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20_000 });
+      const shown = await g.page.$$eval('.menus .codex-art', (list) =>
+        list.map((f) => {
+          const img = f.querySelector('img');
+          // The file's own width is written in its name. The browser divides a chosen file by the density
+          // it stands for, so the picture's natural width is not it.
+          return { name: f.querySelector('figcaption').textContent.trim(), src: img.currentSrc.split('/').pop(), alt: img.alt, wide: Math.round(img.getBoundingClientRect().width), file: Number(/-(\d+)(-[A-Za-z0-9_-]+)?\.webp$/.exec(img.currentSrc)?.[1] ?? 0) };
+        }),
+      );
+      equal(shown.map((x) => x.name).join(', '), names.join(', '), `the warriors painted into "${entry}"`);
+      for (const x of shown) {
+        assert(x.src.startsWith(`${x.name.toLowerCase()}-`), `${x.name} is shown as ${x.src}`);
+        assert(x.alt.length > 20 && x.alt.endsWith('.'), `${x.name}: the painting is described as ${JSON.stringify(x.alt)}`);
+        assert(x.file >= x.wide * 2, `${x.name}: a painting ${x.file} pixels wide is shown ${x.wide} wide, which a fine screen would not fill`);
+      }
+    }
+    await g.shot('desktop-codex-art');
+    await g.click('Back');
+    g.noProblems();
+  });
+
+  await check('desktop: the card that opens a chapter carries that chapter’s painting, and its words stay clear of it', async () => {
+    // The game's own clock is stopped and the test steps it, so the card stays up while the painting arrives.
+    await g.manual(true);
+    await g.start(1, 0);
+    for (let i = 0; i < 60; i++) {
+      await g.step(0.1);
+      if (await g.page.evaluate(() => Boolean(document.querySelector('.chapter-card:not(.hidden)')))) break;
+    }
+    await g.page.waitForFunction(() => {
+      const art = document.querySelector('.chapter-card:not(.hidden) .cc-art');
+      return art && art.complete && art.naturalWidth > 0 && art.closest('.chapter-card').classList.contains('lit');
+    }, null, { timeout: 25_000 });
+    const card = await g.page.evaluate(() => {
+      const box = document.querySelector('.chapter-card');
+      const art = box.querySelector('.cc-art');
+      const title = box.querySelector('.cc-title');
+      const t = title.getBoundingClientRect();
+      const a = art.getBoundingClientRect();
+      // What the words are drawn on: the painting, dimmed as the card dims it, over the card's own dark ground.
+      const cv = document.createElement('canvas');
+      cv.width = 64;
+      cv.height = 24;
+      const ctx = cv.getContext('2d');
+      // the part of the painting the title lies over, taken as the picture covers the screen
+      const scale = Math.max(a.width / art.naturalWidth, a.height / art.naturalHeight);
+      ctx.drawImage(art, (t.left - a.left) / scale, (t.top - a.top) / scale, t.width / scale, t.height / scale, 0, 0, 64, 24);
+      const px = ctx.getImageData(0, 0, 64, 24).data;
+      const o = Number(getComputedStyle(art).opacity);
+      let worst = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        // the painting at that strength over the card's ground, which is near black
+        const lum = (c) => {
+          const v = ((px[i + c] / 255) * o + 0.03 * (1 - o));
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        worst = Math.max(worst, 0.2126 * lum(0) + 0.7152 * lum(1) + 0.0722 * lum(2));
+      }
+      return { src: art.currentSrc.split('/').pop(), alt: art.alt, dim: o, title: title.textContent.trim(), shadow: getComputedStyle(title.parentElement).textShadow, worst };
+    });
+    assert(card.src.startsWith('ch2-'), `chapter II opened on ${card.src}`);
+    equal(card.alt, '', 'the painting behind the words of the card describes itself again');
+    equal(card.title, 'The Bed of Arrows', 'the chapter the card names');
+    assert(card.dim <= 0.66, `the painting is shown at ${card.dim} of its strength behind the words`);
+    assert(/rgba?\(/.test(card.shadow), 'the words on the card have nothing to lift them off the painting');
+    // #f3ead6, the colour of the words, against the brightest the painting gets behind them
+    const bone = 0.826;
+    const contrast = (bone + 0.05) / (card.worst + 0.05);
+    assert(contrast >= 4.5, `the words stand at a contrast of ${contrast.toFixed(2)} on the brightest part of the painting behind them`);
+    note(`the words stand at ${contrast.toFixed(1)} to 1 where the painting is brightest`);
+    await g.shot('desktop-title-card');
+    await g.manual(false);
+    g.noProblems();
+  });
+
+  await check('desktop: the face of whoever speaks is the face in his painting', async () => {
+    await g.auto(true);
+    await g.start(0, 0);
+    const seen = new Map();
+    for (let t = 0; t < 420; t += 2) {
+      await g.step(2);
+      const said = await g.page.evaluate(() => {
+        const box = document.querySelector('.say:not(.hidden)');
+        if (!box) return null;
+        const who = box.querySelector('.say-who').textContent.trim();
+        const img = box.querySelector('.say-face');
+        return { who, face: img.classList.contains('hidden') ? '' : img.currentSrc.split('/').pop(), here: img.complete && img.naturalWidth > 0 };
+      });
+      if (said && said.who) seen.set(said.who, said);
+      if (seen.size >= 3 && [...seen.keys()].some((w) => w === 'Krishna' || w === 'Arjuna')) break;
+    }
+    await g.auto(false);
+    assert(seen.size > 0, 'nobody spoke in the first chapter');
+    const painted = ['Arjuna', 'Krishna', 'Bhishma', 'Drona', 'Bhagadatta', 'Jayadratha', 'Karna'];
+    for (const [who, said] of seen) {
+      if (painted.includes(who)) {
+        assert(said.face.startsWith(`${who.toLowerCase()}-face-`), `${who} speaks beside ${said.face || 'no face at all'}`);
+        assert(said.here, `${who}: his face did not arrive`);
+      } else {
+        equal(said.face, '', `${who} is not painted, and should speak without a face`);
+      }
+    }
+    note(`heard: ${[...seen.keys()].join(', ')}`);
+    g.noProblems();
+  });
+
+  await g.context.close();
 }
 
 // --- the scenarios ---------------------------------------------------------------------------
@@ -406,6 +596,7 @@ const browser = await chromium.launch({
 try {
   await desktop(browser, base);
   await phone(browser, base);
+  await paintings(browser, base);
 } finally {
   await browser.close();
   await server?.close();

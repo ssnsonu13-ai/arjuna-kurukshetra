@@ -200,11 +200,14 @@ The game has a home page, and the game itself is one level down, at `/play/`. Bo
 
 From the top: the first screen is the opening picture of the game, the chariot under the ape banner facing the sunrise, with the name, the two ways in (*Play now* and *Watch the trailer*) and a bar that stays in reach. Under it come four numbers; the trailer; the game in three parts; the five astras; six warriors; the eighteen days of the war with the five chapters on the days they tell; four of the thirty verses; the keys; a ledger of the sources; a note on the making; and the way in again, with a row for passing the address on. On a phone the warriors, the chapters and the verses each lie on their side and are swept through with a thumb.
 
-Its pictures and its films are the game's own: recorded from it as it plays, or drawn by its code.
+Its pictures come from two places, and the page says which is which. The paintings — the one behind the
+heading, the six warriors and the five chapters — were made by the owner of this repository with ChatGPT's
+image generator; the original files carry Content Credentials. The pictures of the game being played, and
+what moves in the trailer, were recorded from the game itself as it runs.
 
 **What moves, and when it does not.**
 
-- *The picture behind the heading* becomes a film a quarter of a second after the page has finished loading: a slow arc of six and a half seconds, played forwards and then back so that it has no seam. There are three cuts of it, an upright one for a phone (0.6 MB), a wide one (0.65 MB) and a sharper wide one for a large screen (1.5 MB). It is silent, it rests when it is out of sight, when the tab is hidden and while the trailer plays, and a button stops it and remembers that it was stopped. It is not fetched at all for a reader who has asked for less motion, on a connection that reports itself slow or asks to be spared, with scripts off, or in a browser that says it cannot play it. Then the picture stands still, as it does while the film is on its way.
+- *The painting behind the heading* draws very slowly nearer: from its own size to six per cent larger over fifty-two seconds, and back again, for as long as the page is open. The movement is the browser's own, written in the style sheet; nothing is fetched for it, and nothing is laid over the picture. It rests while the trailer plays, a button at the corner holds it still and remembers that it was held still, and a reader who has asked for less motion never sees it move and is offered no button for it. This took the place of a film of the same view (three cuts, 0.6 to 1.5 MB) that the page carried before the paintings arrived.
 - *The trailer* is a link to its file with a picture on it, so it works with scripts off. With scripts it plays in the page, with sound and the browser's own controls, in an upright cut on an upright screen and a wide one elsewhere (4.6 and 6.1 MB, fetched only when it is asked for). If it cannot be played after all, the picture comes back as the plain link it was.
 - *Parts of the page rise a little as they come into view.* That is done in the style sheet alone, by the reader's own scrolling, in browsers that can do it and for readers who have not asked for stillness. Everywhere else the parts are simply there.
 
@@ -214,13 +217,19 @@ Its pictures and its films are the game's own: recorded from it as it plays, or 
 
 - The page's three font files, 59 kB together, are written into the HTML itself when the site is built, so no font arrives late and pushes the text about. The Sanskrit on the page uses a font cut down to the 45 letters it needs (19 kB in place of 184 kB), made by `scripts/subset_site_font.py`.
 - The browser still takes a moment to make an inlined font ready, so a script of a few lines keeps the page unpainted until it is, and gives up after 0.4 seconds whatever happens.
-- The picture of the first screen is asked for in the head of the page, in an upright shape for an upright screen and a wide one otherwise, and in the size the screen needs.
-- Every picture has its width and height in the markup, most come in two sizes, and all but the first are loaded only as the reader nears them.
+- The painting of the first screen is asked for in the head of the page, in an upright shape for an upright screen and a wide one otherwise, and in the size the screen needs. Only that one is fetched. The game's own loading screen asks for the same file, so moving from the page into the game fetches nothing.
+- Every picture has its width and height in the markup, each painting comes in three sizes, and all but the first are loaded only as the reader nears them.
 - A list that lies on its side keeps most of its cards out of sight, and some browsers fetch a card's picture only when the card is swept into view. So as such a list comes near, the page asks for all its pictures, and they are there before a thumb reaches them.
-- No script and no style sheet is fetched from anywhere. The film is asked for only after everything else has arrived.
+- No script and no style sheet is fetched from anywhere, and no film: the trailer is fetched only when it is asked for.
 - While the page is read, the browser is asked to fetch the game's code and fonts at low priority, so *Play now* opens quickly.
 
-Measured in headless Chromium on the built site, served compressed as GitHub Pages serves it. On a phone of 390 by 844 points with three pixels to the point, the page had fetched six files weighing 267 kB before anything was scrolled: itself (81 kB), the picture of the first screen (54 kB) and four pictures just below it. On a laptop it was six files and 253 kB. With the network held to a slow 4G line and the processor slowed four times, the largest thing on the phone's first screen was painted after about 0.75 seconds. The layout-shift score was zero.
+Measured in headless Chromium on the built site, served compressed as GitHub Pages serves it. On a phone of
+390 by 844 points with three pixels to the point, the page had fetched six files weighing 303 kB before
+anything was scrolled: itself (81 kB), the upright painting of the first screen (98 kB) and four pictures just
+below it, which the browser fetches of its own accord. What must arrive before the first screen can be drawn
+is the first two of those, 179 kB. With the network held to a slow 4G line and the processor slowed four
+times, the largest thing on that screen was painted after about 0.75 seconds. The layout-shift score was
+zero.
 
 **What the site test checks**, on a phone (390 × 844), a small phone (360 × 640), a phone on its side, a tablet, a laptop and a desktop, each at the pixel density such a screen has:
 
@@ -235,9 +244,9 @@ Measured in headless Chromium on the built site, served compressed as GitHub Pag
 And once:
 
 - nothing that is first drawn moves afterwards, even when the first picture arrives a second late;
-- before anything is scrolled the page has asked for at most eight files and under 300 kB, with no outside script or style sheet, and the film is not asked for until the page has loaded;
+- before anything is scrolled the page has asked for at most eight files and under 340 kB, of which the page itself and its painting are under 260 kB; no outside script or style sheet is fetched, no film at all, one opening painting and no other, and no warrior or chapter until the reader nears it;
 - on a slow phone connection the first screen is drawn within 2.5 seconds;
-- the film behind the heading is the right cut for the screen, stops and starts at its button, stays stopped on the next visit, and rests out of sight; and it is done without in each of the cases listed above;
+- the painting behind the heading is the right one for the shape of the screen, is never painted wider than the space it is given by more than the six per cent it draws nearer, stops and starts at its button, stays stopped on the next visit, and does not move at all for a reader who has asked for stillness;
 - the trailer plays in the page in the cut that suits the screen, for as long as the page says it lasts, and falls back to a plain link when it cannot be played;
 - a list that lies on its side has all its pictures by the time it is in view, before it is swept;
 - a returning player is offered *Continue* with the right chapter and best times, and a damaged save changes nothing;
@@ -249,9 +258,14 @@ And once:
 
 `check_sources.py` reads the same page for its facts. Its quotations must stand in the sections cited. Its four verses must be the game's verses in all three scripts. Its chapters, stages and counts, its five astras with their costs, its six warriors and the days they are met on, and the days marked on its line of eighteen must equal the game's own tables. What it tells of each warrior must be a sentence the game itself tells. And the length it gives for the trailer must be the length of the files.
 
-The films are H.264, which every current phone and computer plays. A test machine's Firefox or WebKit may have no decoder for it. There the test requires that the page does without, and only Chromium is required to play them.
+The trailer is H.264, which every current phone and computer plays. A test machine's Firefox or WebKit may
+have no decoder for it. There the test requires that the page does without, and only Chromium is required to
+play it.
 
-**Limits of the page.** The picture behind the heading and its film are 1920 by 1080 at most, and the trailer on the page is 1280 by 720. On a screen wider or finer than that they are enlarged and a little soft: the films were chosen to be light before they were chosen to be sharp. The trailer at its full size is not on the page.
+**Limits of the page.** A painting is only as wide as the painting is. The wide opening is 1536 across and the
+upright one 864; a 1920-wide desktop therefore shows the wide one enlarged by a quarter, and the test allows
+that much and no more. On a painting it is not seen; on a photograph it would be. The trailer on the page is
+1280 by 720, and at its full size is not on the page.
 
 ## How it was tested
 

@@ -127,7 +127,7 @@ function* bowmen(s: Story): Script {
   karna.brain = 'skirmish';
   karna.fixedTarget = p;
   karna.holdFire = false;
-  const stopBar = bossBar(s, 'Karna', 'कर्ण', karna);
+  const stopBar = bossBar(s, 'Karna', 'कर्ण', karna, 'karna');
   const tag = s.tag(karna, 'Karna', 4.6);
   s.objective('Fight Karna');
   s.hint('He is your equal with the bow. Aim above the rail of his car, and do not stand still.');
@@ -264,7 +264,7 @@ function* wheel(s: Story): Script {
   karna.brain = 'skirmish';
   karna.fixedTarget = p;
   karna.holdFire = false;
-  const stopBar = bossBar(s, 'Karna', 'कर्ण', karna);
+  const stopBar = bossBar(s, 'Karna', 'कर्ण', karna, 'karna');
   const tag = s.tag(karna, 'Karna', 4.6);
   s.objective('Bring Karna down');
   s.spawn(karnaAstras(s, karna, () => !down, 8.5));

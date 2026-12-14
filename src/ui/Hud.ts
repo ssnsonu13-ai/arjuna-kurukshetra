@@ -9,6 +9,7 @@ import { TEJAS_MAX } from '../combat/astras';
 import type { Game } from '../core/Game';
 import { clamp, clamp01, formatClock } from '../core/math';
 import { CHAKRA_SVG, el, icon, setRich } from './dom';
+import { chapterArt, dress, face, SPEAKER_FACE, type PortraitId } from './paintings';
 
 interface Toast {
   node: HTMLElement;
@@ -45,6 +46,7 @@ export class Hud {
   private hitT = 0;
   private readonly boss: HTMLElement;
   private readonly bossName: HTMLElement;
+  private readonly bossFace: HTMLImageElement;
   private readonly bossFill: HTMLElement;
   private readonly meter: HTMLElement;
   private readonly meterLabel: HTMLElement;
@@ -53,6 +55,7 @@ export class Hud {
   private readonly sunDisc: HTMLElement;
   private readonly sunText: HTMLElement;
   private readonly sayBox: HTMLElement;
+  private readonly sayFace: HTMLImageElement;
   private readonly sayWho: HTMLElement;
   private readonly sayText: HTMLElement;
   private readonly promptBox: HTMLElement;
@@ -69,6 +72,8 @@ export class Hud {
   private readonly bars: HTMLElement;
   private readonly verseCard: HTMLElement;
   private readonly titleCard: HTMLElement;
+  private readonly titleArt: HTMLImageElement;
+  private readonly titleWords: HTMLElement;
   private scene = false;
   private lastDraw = -1;
 
@@ -124,6 +129,9 @@ export class Hud {
     // --- boss, meter, sun ---
     this.boss = el('div', 'boss hidden', '', this.root);
     this.bossName = el('div', 'boss-name', '', this.boss);
+    this.bossFace = el('img', 'boss-face hidden', '', this.bossName);
+    this.bossFace.alt = '';
+    this.bossFace.decoding = 'async';
     this.bossFill = el('div', 'boss-fill', '', el('div', 'boss-track', '', this.boss));
     this.meter = el('div', 'meter hidden', '', this.root);
     this.meterLabel = el('div', 'meter-label', '', this.meter);
@@ -136,14 +144,21 @@ export class Hud {
 
     // --- speech, prompts, toasts ---
     this.sayBox = el('div', 'say hidden', '', this.root);
-    this.sayWho = el('div', 'say-who', '', this.sayBox);
-    this.sayText = el('div', 'say-text', '', this.sayBox);
+    this.sayFace = el('img', 'say-face hidden', '', this.sayBox);
+    this.sayFace.alt = '';
+    this.sayFace.decoding = 'async';
+    const said = el('div', 'say-words', '', this.sayBox);
+    this.sayWho = el('div', 'say-who', '', said);
+    this.sayText = el('div', 'say-text', '', said);
     this.promptBox = el('button', 'prompt hidden', '', this.root);
     this.promptBox.addEventListener('click', () => this.game.input.press('act'));
     this.toastBox = el('div', 'toasts', '', this.root);
 
     // --- cards ---
     this.titleCard = el('div', 'chapter-card hidden', '', this.root);
+    this.titleArt = el('img', 'cc-art', '', this.titleCard);
+    this.titleArt.alt = '';
+    this.titleWords = el('div', 'cc-words', '', this.titleCard);
     this.verseCard = el('div', 'verse hidden', '', this.root);
     this.verseCard.addEventListener('click', () => this.game.input.press('confirm'));
     this.fadeNode = el('div', 'fade', '', this.root);
@@ -228,6 +243,7 @@ export class Hud {
     this.sayBox.classList.remove('hidden');
     this.sayWho.textContent = who;
     this.sayWho.classList.toggle('hidden', !who);
+    this.wearFace(this.sayFace, SPEAKER_FACE[who]);
     setRich(this.sayText, text);
     this.sayBox.classList.remove('fresh');
     void this.sayBox.offsetWidth;
@@ -253,23 +269,57 @@ export class Hud {
     el('div', 'verse-next', hint, this.verseCard);
   }
 
-  /** The card that opens a chapter. */
-  setTitle(card: { kicker: string; title: string; deva: string; sub: string } | null): void {
+  /**
+   * The card that opens a chapter. `chapter` is its number, counted from zero: that chapter's painting
+   * stands behind the words, on the black the card is shown against, and comes up as the file arrives.
+   */
+  setTitle(card: { kicker: string; title: string; deva: string; sub: string; chapter?: number } | null): void {
     this.titleCard.classList.toggle('hidden', !card);
-    if (!card) return;
-    this.titleCard.textContent = '';
-    el('div', 'cc-kicker', card.kicker, this.titleCard);
-    el('div', 'cc-deva', card.deva, this.titleCard).lang = 'sa';
-    el('div', 'cc-title', card.title, this.titleCard);
-    el('div', 'cc-sub', card.sub, this.titleCard);
+    this.titleCard.classList.remove('lit');
+    const bare = (): void => {
+      this.titleArt.removeAttribute('src');
+      this.titleArt.removeAttribute('srcset');
+    };
+    if (!card) {
+      bare();
+      return;
+    }
+    const art = card.chapter === undefined ? null : chapterArt(card.chapter);
+    if (!art) bare();
+    else {
+      dress(this.titleArt, art, 'max(100vw, 177.78vh)', '');
+      if (this.titleArt.complete) this.titleCard.classList.add('lit');
+      else this.titleArt.addEventListener('load', () => this.titleCard.classList.add('lit'), { once: true });
+    }
+    this.titleWords.textContent = '';
+    el('div', 'cc-kicker', card.kicker, this.titleWords);
+    el('div', 'cc-deva', card.deva, this.titleWords).lang = 'sa';
+    el('div', 'cc-title', card.title, this.titleWords);
+    el('div', 'cc-sub', card.sub, this.titleWords);
+  }
+
+  /** Put a warrior's painted face on one of the small round pictures, or take it away again. */
+  private wearFace(img: HTMLImageElement, id: PortraitId | undefined): void {
+    const f = id ? face(id) : null;
+    img.classList.toggle('hidden', !f);
+    if (!f) {
+      img.removeAttribute('src');
+      img.removeAttribute('srcset');
+      return;
+    }
+    if (img.getAttribute('src') === f.src) return;
+    img.srcset = f.srcset;
+    img.src = f.src;
   }
 
   // --- story gauges -----------------------------------------------------------------
 
-  setBoss(name: string | null, deva = ''): void {
+  setBoss(name: string | null, deva = '', painted?: PortraitId): void {
     this.boss.classList.toggle('hidden', !name);
     if (!name) return;
     this.bossName.textContent = '';
+    this.bossName.appendChild(this.bossFace);
+    this.wearFace(this.bossFace, painted);
     el('span', 'boss-latin', name, this.bossName);
     if (deva) el('span', 'boss-deva', deva, this.bossName).lang = 'sa';
   }

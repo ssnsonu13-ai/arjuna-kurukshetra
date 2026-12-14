@@ -2,6 +2,23 @@ import './styles.css';
 
 const boot = document.getElementById('boot');
 const bootState = document.getElementById('boot-state');
+/** A phone held upright, with a finger for a pointer. */
+const UPRIGHT = '(orientation: portrait) and (max-width: 640px) and (pointer: coarse)';
+
+/**
+ * The opening painting lies behind the loading screen and behind the hint to turn the phone, and is
+ * taken away when the game itself is to be seen. It is the same file the home page shows.
+ */
+function opening(shown: boolean): void {
+  document.getElementById('opening')?.classList.toggle('gone', !shown);
+}
+
+/** Is the hint to turn the phone up? Then the painting stays behind it. */
+function hintUp(): boolean {
+  const hint = document.getElementById('rotate');
+  if (!hint || hint.classList.contains('skipped') || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia(UPRIGHT).matches;
+}
 
 function bootFailed(message: string): void {
   boot?.classList.add('failed');
@@ -9,6 +26,7 @@ function bootFailed(message: string): void {
 }
 
 function bootDone(): void {
+  opening(hintUp());
   if (!boot) return;
   boot.classList.add('gone');
   window.setTimeout(() => boot.remove(), 900);
@@ -38,11 +56,15 @@ function loadFonts(): Promise<unknown> {
 function watchUpright(game: { pause(): void }): void {
   const hint = document.getElementById('rotate');
   if (!hint || typeof window.matchMedia !== 'function') return;
-  const upright = window.matchMedia('(orientation: portrait) and (max-width: 640px) and (pointer: coarse)');
+  const upright = window.matchMedia(UPRIGHT);
   upright.addEventListener('change', () => {
     if (upright.matches && !hint.classList.contains('skipped')) game.pause();
+    opening(hintUp());
   });
-  document.getElementById('rotate-skip')?.addEventListener('click', () => hint.classList.add('skipped'));
+  document.getElementById('rotate-skip')?.addEventListener('click', () => {
+    hint.classList.add('skipped');
+    opening(false);
+  });
 }
 
 async function main(): Promise<void> {

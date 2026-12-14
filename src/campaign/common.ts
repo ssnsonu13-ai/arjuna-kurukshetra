@@ -14,6 +14,7 @@ import { Rng } from '../core/rng';
 import type { Chariot } from '../entities/Chariot';
 import type { Elephant } from '../entities/Elephant';
 import { HitResult, Side, type Actor } from '../entities/types';
+import type { PortraitId } from '../ui/paintings';
 import { FIELD, heightAt } from '../world/terrain';
 import type { Script, Story } from './Story';
 
@@ -192,11 +193,14 @@ export function arrowRing(x: number, z: number, radius: number, clumps: number, 
 
 // --- turns of play -----------------------------------------------------------------------
 
-/** Show a great warrior's name and strength at the top of the screen until `stop` is called. */
-export function bossBar(s: Story, name: string, deva: string, who: { hp: number; maxHp: number }): () => void {
+/**
+ * Show a great warrior's name and strength at the top of the screen until `stop` is called. `painted`
+ * names his portrait, where the game has one of him, and his face is set beside his name.
+ */
+export function bossBar(s: Story, name: string, deva: string, who: { hp: number; maxHp: number }, painted?: PortraitId): () => void {
   const hud = s.game.hud;
   let on = true;
-  hud.setBoss(name, deva);
+  hud.setBoss(name, deva, painted);
   hud.setBossFrac(who.hp / who.maxHp);
   s.spawn(
     (function* (): Script {

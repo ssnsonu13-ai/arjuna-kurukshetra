@@ -10,6 +10,25 @@ import type { Game } from '../core/Game';
 import { formatClock } from '../core/math';
 import { CHAPTER_COUNT, hasProgress, type Quality } from '../core/save';
 import { el, setRich } from './dom';
+import { chapterArt, dress, portrait, warmChapter, type PortraitId } from './paintings';
+
+/** Which warriors are painted into which Codex entry. */
+const PAINTED: Readonly<Record<string, readonly PortraitId[]>> = {
+  arjuna: ['arjuna'],
+  krishna: ['krishna'],
+  foes: ['bhishma', 'drona', 'bhagadatta', 'jayadratha', 'karna'],
+};
+
+/** What to write under each painted warrior. */
+const WARRIOR_NAME: Readonly<Record<PortraitId, string>> = {
+  arjuna: 'Arjuna',
+  krishna: 'Krishna',
+  bhishma: 'Bhishma',
+  drona: 'Drona',
+  bhagadatta: 'Bhagadatta',
+  jayadratha: 'Jayadratha',
+  karna: 'Karna',
+};
 
 export type ScreenId =
   | 'none'
@@ -172,9 +191,11 @@ export class Menus {
     const save = g.save;
     if (hasProgress(save) && !save.finished) {
       const m = CHAPTER_META[save.chapter] ?? CHAPTER_META[0]!;
+      warmChapter(save.chapter);
       this.button(nav, `Continue  ·  ${m.numeral}. ${m.title}`, () => g.startChapter(save.chapter, save.stage), true);
       this.button(nav, 'Begin again', () => g.startChapter(0, 0));
     } else {
+      warmChapter(0);
       this.button(nav, save.finished ? 'Fight the war again' : 'Begin', () => g.startChapter(0, 0), true);
     }
     this.button(nav, 'Chapters', () => this.showChapters());
@@ -189,7 +210,7 @@ export class Menus {
     el(
       'div',
       'fine',
-      'An original, free game. Every model, sound and note of music is generated in your browser. The verses are from the Bhagavad Gita; the Codex gives the sources for everything else.',
+      'An original, free game. In play, every model, sound and note of music is made by code in your browser; the paintings on these screens were made by its creator with ChatGPT\u2019s image generator. The verses are from the Bhagavad Gita; the Codex gives the sources for everything else.',
       s,
     );
   }
@@ -260,6 +281,13 @@ export class Menus {
       const head = el('div', 'codex-head', '', page);
       el('h3', '', entry.title, head);
       el('span', 'codex-deva', entry.deva, head).lang = 'sa';
+      for (const id of PAINTED[entry.id] ?? []) {
+        const art = portrait(id);
+        if (!art) continue;
+        const box = el('figure', 'codex-art', '', page);
+        dress(el('img', '', '', box), art, '100px');
+        el('figcaption', '', WARRIOR_NAME[id] ?? '', box);
+      }
       for (const para of entry.body) el('p', '', para, page);
       const src = el('div', 'codex-src', '', page);
       el('div', 'codex-src-cap', 'Sources', src);
@@ -382,10 +410,19 @@ export class Menus {
       el('div', 'ch-blurb', locked ? 'Not yet reached.' : m.blurb, body);
       const rec = g.save.records[String(m.index)];
       if (rec) el('div', 'ch-rec', `Best ${formatClock(rec.seconds)}  ·  accuracy ${Math.round(rec.accuracy * 100)}%`, body);
+      const art = chapterArt(m.index);
+      if (art) {
+        // A thumbnail, so the list of chapters costs a little and not a lot; the whole painting is
+        // asked for when the chapter itself begins.
+        const img = el('img', 'ch-art', '', card);
+        dress(img, art, '190px', '');
+        img.loading = 'lazy';
+      }
       if (!locked) {
         card.addEventListener('click', () => {
           g.audio.unlock();
           g.audio.ui('select');
+          warmChapter(m.index);
           g.startChapter(m.index, 0);
         });
       }
@@ -412,6 +449,9 @@ export class Menus {
     const g = this.game;
     const m = CHAPTER_META[info.index] ?? CHAPTER_META[0]!;
     const s = this.begin('chapterDone', 'panel done');
+    const art = chapterArt(info.index);
+    // the same cut the card at the start of the chapter asked for, so it is found and not fetched again
+    if (art) dress(el('img', 'done-art', '', s), art, 'max(100vw, 177.78vh)', '');
     el('div', 'kicker', `Chapter ${m.numeral} complete`, s);
     const head = el('div', 'done-head', '', s);
     el('h2', '', m.title, head);
@@ -435,6 +475,7 @@ export class Menus {
       el('div', 'un-blurb', next.blurb, up);
     }
     const nav = el('nav', 'menu', '', s);
+    if (next) warmChapter(next.index);
     this.button(nav, last ? 'Continue' : 'Go on', () => (last ? g.showEnding() : g.startChapter(info.index + 1, 0)), true);
     this.button(nav, 'Return to the title', () => g.toTitle(), false, 'back');
   }

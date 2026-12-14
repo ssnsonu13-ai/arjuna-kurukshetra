@@ -287,7 +287,7 @@ function* shikhandi(s: Story): Script {
   shik.holdFire = false;
   bhishma.brain = 'skirmish';
   bhishma.fixedTarget = p;
-  const stopBar = bossBar(s, 'Bhishma', 'भीष्म', bhishma);
+  const stopBar = bossBar(s, 'Bhishma', 'भीष्म', bhishma, 'bhishma');
   const tag = s.tag(shik, 'Shikhandi', 4.4);
   s.objective('Bring down the grandsire', 'Fight from beside Shikhandi');
 

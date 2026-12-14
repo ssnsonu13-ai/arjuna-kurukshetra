@@ -23,6 +23,31 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="GANDIVA" />
+    <!--
+      The opening painting, behind the loading screen and the hint to turn the phone. Only the cut that
+      matches the shape of the screen is asked for, and it is the same file the home page shows, so a
+      visitor who came from there has it already.
+    -->
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      media="(orientation: portrait)"
+      href="/paintings/web/hero-tall-648.webp"
+      imagesrcset="/paintings/web/hero-tall-432.webp 432w, /paintings/web/hero-tall-648.webp 648w, /paintings/web/hero-tall-864.webp 864w"
+      imagesizes="max(100vw, 56.25vh)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      media="(orientation: landscape)"
+      href="/paintings/web/hero-wide-1152.webp"
+      imagesrcset="/paintings/web/hero-wide-768.webp 768w, /paintings/web/hero-wide-1152.webp 1152w, /paintings/web/hero-wide-1536.webp 1536w"
+      imagesizes="max(100vw, 177.78vh)"
+      fetchpriority="high"
+    />
     <link rel="preload" href="/fonts/tiro-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/tiro-devanagari.woff2" as="font" type="font/woff2" crossorigin />
     <style>
@@ -46,6 +71,25 @@
       #rotate {
         display: none;
       }
+      #opening {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        transition: opacity 0.7s ease, visibility 0s;
+      }
+      #opening img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        /* the chariot is on the right of the wide painting, and the words stand clear of it */
+        object-position: 70% 50%;
+      }
+      #opening.gone {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.7s ease, visibility 0s 0.7s;
+      }
       #boot {
         position: fixed;
         inset: 0;
@@ -56,7 +100,7 @@
         gap: 10px;
         padding: 24px;
         text-align: center;
-        background: radial-gradient(120% 90% at 50% 35%, #3a2414 0%, #1b120b 55%, #0d0906 100%);
+        background: radial-gradient(120% 90% at 50% 35%, rgba(58, 36, 20, 0.62) 0%, rgba(27, 18, 11, 0.86) 52%, rgba(13, 9, 6, 0.95) 100%);
         font-family: Georgia, 'Times New Roman', serif;
         transition: opacity 0.6s ease;
       }
@@ -112,6 +156,10 @@
   </head>
   <body>
     <canvas id="game" tabindex="0" aria-label="GANDIVA: the game view"></canvas>
+    <picture id="opening">
+      <source media="(orientation: portrait)" type="image/webp" srcset="/paintings/web/hero-tall-432.webp 432w, /paintings/web/hero-tall-648.webp 648w, /paintings/web/hero-tall-864.webp 864w" sizes="max(100vw, 56.25vh)" width="864" height="1536" />
+      <img src="/paintings/web/hero-wide-1152.webp" srcset="/paintings/web/hero-wide-768.webp 768w, /paintings/web/hero-wide-1152.webp 1152w, /paintings/web/hero-wide-1536.webp 1536w" sizes="max(100vw, 177.78vh)" width="1536" height="864" alt="" fetchpriority="high" decoding="async" />
+    </picture>
     <div id="ui"></div>
     <div id="rotate" role="status">
       <div class="r-phone" aria-hidden="true"></div>

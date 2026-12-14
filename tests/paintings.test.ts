@@ -74,10 +74,11 @@ describe('the paintings', () => {
         expect(fits.some(Boolean)).toBe(true);
       });
 
-      it('comes in three widths, none wider than the cut picture', () => {
-        expect(p.widths).toHaveLength(3);
+      it('comes in widths that rise, none wider than the cut picture', () => {
+        // three for a painting shown large, and a fourth and smallest for a chapter's thumbnail in the game
+        expect(p.widths).toHaveLength(p.kind === 'chapter' ? 4 : 3);
         expect([...p.widths].sort((a, b) => a - b)).toEqual(p.widths);
-        expect(p.widths[2]).toBeLessThanOrEqual(p.crop.w);
+        expect(p.widths[p.widths.length - 1]).toBeLessThanOrEqual(p.crop.w);
         for (const w of p.widths) expect(files.has(`${p.id}-${w}.webp`)).toBe(true);
       });
 

@@ -459,6 +459,14 @@ em {
   font: 400 20px/1.1 var(--serif);
   letter-spacing: 0.08em;
 }
+.boss-face {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(233, 162, 59, 0.5);
+  object-fit: cover;
+  background: rgba(8, 5, 3, 0.6);
+}
 .boss-deva {
   font-size: 17px;
   color: var(--saffron);
@@ -561,11 +569,33 @@ em {
   left: 50%;
   bottom: calc(176px + var(--safe-b));
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
   width: min(720px, 90vw);
   padding: 12px 20px 14px;
   border-left: 3px solid var(--saffron);
   background: linear-gradient(90deg, rgba(14, 10, 6, 0.82), rgba(14, 10, 6, 0.5));
   text-align: left;
+}
+.say-words {
+  min-width: 0;
+}
+/* The speaker's face, cut from the painting of him. Those the game has no painting of simply have none. */
+.say-face {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid rgba(233, 162, 59, 0.55);
+  object-fit: cover;
+  background: rgba(8, 5, 3, 0.6);
+}
+@media (max-width: 720px) {
+  .say-face {
+    width: 42px;
+    height: 42px;
+  }
 }
 .say.fresh {
   animation: say-in 0.35s ease-out;
@@ -741,8 +771,33 @@ em {
   gap: 6px;
   padding: 24px;
   text-align: center;
+  overflow: hidden;
   background: radial-gradient(ellipse at center, rgba(8, 5, 3, 0.62), rgba(8, 5, 3, 0.12) 70%);
   animation: card-in 1.1s ease-out;
+}
+/*
+ * The chapter's painting, on the black the card is shown against. It comes up when the file has
+ * arrived, which is why the card does not wait for it.
+ */
+.cc-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.chapter-card.lit .cc-art {
+  opacity: 0.62;
+}
+.cc-words {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  text-shadow: 0 2px 18px rgba(8, 5, 3, 0.85);
 }
 .cc-kicker {
   font: 400 15px/1.2 var(--serif);
@@ -1083,6 +1138,29 @@ em {
   font: 400 20px/1.3 var(--serif);
   color: var(--saffron);
 }
+/* The warriors as they are painted, at the head of the entry that tells of them. */
+.codex-art {
+  float: right;
+  width: clamp(88px, 15vw, 116px);
+  margin: 0 0 10px 16px;
+  text-align: center;
+}
+.codex-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border: 1px solid rgba(243, 234, 214, 0.18);
+  border-radius: 3px;
+  object-fit: cover;
+}
+.codex-art figcaption {
+  margin-top: 5px;
+  font: 400 12px/1.2 var(--serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--saffron);
+}
 .codex-page p {
   margin: 0 0 12px;
   font: 400 16.5px/1.6 var(--serif);
@@ -1161,7 +1239,7 @@ em {
 }
 .chapter {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-columns: 58px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: start;
   padding: 14px 18px;
@@ -1183,6 +1261,15 @@ em {
 .chapter.locked {
   opacity: 0.42;
   cursor: default;
+}
+.ch-art {
+  align-self: center;
+  width: clamp(104px, 20vw, 190px);
+  /* the picture's own height is written in the markup; here its width governs and the shape follows */
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 3px;
+  object-fit: cover;
 }
 .ch-num {
   font: 400 34px/1 var(--serif);
@@ -1290,6 +1377,16 @@ em {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bone-faint);
+}
+/* The painting of the chapter just fought through, above the tally. */
+.done-art {
+  width: 100%;
+  height: auto;
+  max-height: 26vh;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 42%;
 }
 .up-next {
   margin-bottom: 20px;
@@ -1720,7 +1817,8 @@ em {
     gap: 12px;
     padding: 28px;
     text-align: center;
-    background: radial-gradient(120% 90% at 50% 35%, #2a1a0f 0%, #17100a 60%, #0d0906 100%);
+    /* a veil over the opening painting, which stands behind this hint as it does behind the loading screen */
+    background: radial-gradient(120% 90% at 50% 35%, rgba(42, 26, 15, 0.7) 0%, rgba(23, 16, 10, 0.88) 58%, rgba(13, 9, 6, 0.95) 100%);
     color: var(--bone);
     font-family: var(--serif);
   }
