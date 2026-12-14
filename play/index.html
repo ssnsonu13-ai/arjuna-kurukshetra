@@ -68,6 +68,7 @@
         height: 100%;
         outline: none;
       }
+      /* the hint to turn the phone waits for the loading screen to go: see #rotate in the stylesheet */
       #rotate {
         display: none;
       }
@@ -154,7 +155,7 @@
       }
     </style>
   </head>
-  <body>
+  <body class="booting">
     <canvas id="game" tabindex="0" aria-label="GANDIVA: the game view"></canvas>
     <picture id="opening">
       <source media="(orientation: portrait)" type="image/webp" srcset="/paintings/web/hero-tall-432.webp 432w, /paintings/web/hero-tall-648.webp 648w, /paintings/web/hero-tall-864.webp 864w" sizes="max(100vw, 56.25vh)" width="864" height="1536" />

@@ -281,12 +281,17 @@ export class Menus {
       const head = el('div', 'codex-head', '', page);
       el('h3', '', entry.title, head);
       el('span', 'codex-deva', entry.deva, head).lang = 'sa';
-      for (const id of PAINTED[entry.id] ?? []) {
-        const art = portrait(id);
-        if (!art) continue;
-        const box = el('figure', 'codex-art', '', page);
-        dress(el('img', '', '', box), art, '100px');
-        el('figcaption', '', WARRIOR_NAME[id] ?? '', box);
+      const painted = PAINTED[entry.id] ?? [];
+      if (painted.length) {
+        // one warrior stands beside the words; several stand in a row above them, in the order told of
+        const row = el('div', painted.length > 1 ? 'codex-art-row' : 'codex-art-one', '', page);
+        for (const id of painted) {
+          const art = portrait(id);
+          if (!art) continue;
+          const box = el('figure', 'codex-art', '', row);
+          dress(el('img', '', '', box), art, '100px');
+          el('figcaption', '', WARRIOR_NAME[id] ?? '', box);
+        }
       }
       for (const para of entry.body) el('p', '', para, page);
       const src = el('div', 'codex-src', '', page);

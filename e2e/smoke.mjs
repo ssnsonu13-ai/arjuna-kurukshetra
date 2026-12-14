@@ -161,6 +161,15 @@ async function paintings(browser, base) {
       equal(seen.fit, 'cover', 'the painting fills the screen');
       assert(seen.box[0] === width && seen.box[1] === height, `the painting is ${seen.box.join('x')} on a screen of ${width}x${height}`);
       assert(seen.veil, 'the loading screen is a wall, not a veil: the painting cannot be seen behind it');
+      // Two veils one on top of the other would hide the painting and set the words of one
+      // screen across the words of the other, so only one of them is ever up.
+      const both = await page.evaluate(() => {
+        const hint = document.getElementById('rotate');
+        const loading = document.getElementById('boot');
+        const up = (n) => Boolean(n) && getComputedStyle(n).display !== 'none' && getComputedStyle(n).opacity !== '0';
+        return { hint: up(hint), loading: up(loading) };
+      });
+      assert(!(both.hint && both.loading), 'the hint to turn the phone and the loading screen are both up at once');
       const strays = asked.filter((f) => f.startsWith(other));
       assert(strays.length === 0, `the other opening painting was fetched as well: ${strays.join(', ')}`);
       await context.close();

@@ -1139,10 +1139,19 @@ em {
   color: var(--saffron);
 }
 /* The warriors as they are painted, at the head of the entry that tells of them. */
-.codex-art {
+.codex-art-one {
   float: right;
-  width: clamp(88px, 15vw, 116px);
   margin: 0 0 10px 16px;
+}
+.codex-art-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.codex-art {
+  width: clamp(88px, 15vw, 116px);
+  margin: 0;
   text-align: center;
 }
 .codex-art img {
@@ -1807,7 +1816,7 @@ em {
 
 /* The game is laid out for a wide screen: ask for the phone to be turned, but never insist. */
 @media (orientation: portrait) and (max-width: 640px) and (pointer: coarse) {
-  #rotate:not(.skipped) {
+  body:not(.booting) #rotate:not(.skipped) {
     position: fixed;
     inset: 0;
     z-index: 30;

@@ -27,9 +27,17 @@ function bootFailed(message: string): void {
 
 function bootDone(): void {
   opening(hintUp());
-  if (!boot) return;
+  if (!boot) {
+    document.body.classList.remove('booting');
+    return;
+  }
   boot.classList.add('gone');
-  window.setTimeout(() => boot.remove(), 900);
+  // The hint to turn the phone waits for the loading screen to fade out, so that the two
+  // are never drawn one on top of the other.
+  window.setTimeout(() => {
+    boot.remove();
+    document.body.classList.remove('booting');
+  }, 900);
 }
 
 /**
