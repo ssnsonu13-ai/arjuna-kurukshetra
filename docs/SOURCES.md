@@ -320,6 +320,19 @@ These are not in either text. They exist because a game needs rules.
 - The weak point between the globes of the elephant's brow, as a rule that holds for the whole fight.
 - The placing of Gita verses in chapters II to V. In the epic the Gita is spoken once, on the first morning.
 
+## Where the paintings differ from the text
+
+The fourteen paintings on the game's screens and on the home page were made with ChatGPT's image generator
+from prompts written for this game, and checked against the passages above. Three things in them do not
+follow the text, and the pictures were kept as they are rather than cut or altered:
+
+- **Bhishma's car is gold.** The epic gives him “a car made of silver” (Bhīṣma §16).
+- **Bhishma lies on the arrows, not pierced by them** (chapter II). In the text the bed is the arrows in his
+  body: “Pierced all over with arrows, his body touched not the ground” (Bhīṣma §120).
+- **Arjuna still wears his diadem, and the sunken wheel is the near one** (chapter V). In the Karṇa Parva the
+  diadem is struck from his head before the wheel sinks, and it is the left wheel the earth takes (Karṇa §90);
+  the game itself follows the text in both.
+
 ## What the game leaves out
 
 Eighteen days of war fill five books of the epic. The game shows parts of five days and follows one man. Among much else it leaves out: the other Pandavas' battles; the third day, when Krishna takes up the discus; the death of Abhimanyu, which is told but not shown; Ghatotkacha and the night battle of the fourteenth day; the death of Drona on the fifteenth; Bhima and Duhshasana; the eighteenth day and the mace fight; the night raid on the sleeping camp; and everything after the war. The Pāśupata weapon is left out on purpose, for the reason given in the table of astras.

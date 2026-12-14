@@ -975,23 +975,20 @@
         --c: #e2604f;
         --glow: rgba(210, 73, 58, 0.4);
       }
+      /* the box takes the shape of the painting it holds, 3:4, so the painting is shown whole and cut no further */
       .cast .face {
         position: relative;
-        aspect-ratio: 4 / 3.3;
+        aspect-ratio: 3 / 4;
         overflow: hidden;
         background:
           radial-gradient(70% 78% at 50% 100%, var(--glow), rgba(0, 0, 0, 0) 72%),
           linear-gradient(180deg, #261b11, #1c140d);
       }
       .cast .figure {
-        position: absolute;
-        left: 50%;
-        bottom: -8%;
-        width: auto;
-        max-width: none;
-        height: 112%;
-        transform: translateX(-50%);
-        filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5));
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
       }
       .cast .flag {
         position: absolute;
@@ -1461,7 +1458,7 @@
         "trailer": {
           "@type": "VideoObject",
           "name": "GANDIVA: Arjuna at Kurukshetra, the trailer",
-          "description": "Fifty-five seconds of the game, opening on the paintings of its five chapters: the chariot, the bow, the astras and a verse of the Gita.",
+          "description": "Fifty-five seconds of the game: the chariot, the bow, the astras, the five chapters each opened by its painting, and a verse of the Gita.",
           "thumbnailUrl": "https://ssnsonu13-ai.github.io/arjuna-kurukshetra/og.jpg",
           "contentUrl": "https://ssnsonu13-ai.github.io/arjuna-kurukshetra/media/trailer-l.mp4",
           "uploadDate": "2026-12-14",
@@ -1686,7 +1683,7 @@
           <ul class="cast strip">
             <li class="c-arjuna">
               <div class="face">
-                <img class="figure" src="./paintings/web/arjuna-600.webp" srcset="./paintings/web/arjuna-300.webp 300w, ./paintings/web/arjuna-600.webp 600w, ./paintings/web/arjuna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Arjuna stands beneath the Hanuman banner with Gandiva in his hand." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/arjuna-600.webp" srcset="./paintings/web/arjuna-300.webp 300w, ./paintings/web/arjuna-600.webp 600w, ./paintings/web/arjuna-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="Arjuna stands beneath the Hanuman banner with Gandiva in his hand." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-kapi.webp" width="144" height="198" alt="His banner: a golden ape on red." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1698,7 +1695,7 @@
             </li>
             <li class="c-krishna">
               <div class="face">
-                <img class="figure" src="./paintings/web/krishna-600.webp" srcset="./paintings/web/krishna-300.webp 300w, ./paintings/web/krishna-600.webp 600w, ./paintings/web/krishna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Krishna holds the reins of four white horses at sunrise." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/krishna-600.webp" srcset="./paintings/web/krishna-300.webp 300w, ./paintings/web/krishna-600.webp 600w, ./paintings/web/krishna-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="Krishna holds the reins of four white horses at sunrise." loading="lazy" decoding="async" />
               </div>
               <div class="who">
                 <p class="label">Your charioteer</p>
@@ -1709,7 +1706,7 @@
             </li>
             <li class="c-bhishma">
               <div class="face">
-                <img class="figure" src="./paintings/web/bhishma-600.webp" srcset="./paintings/web/bhishma-300.webp 300w, ./paintings/web/bhishma-600.webp 600w, ./paintings/web/bhishma-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="White-bearded Bhishma stands beneath a palm and five stars." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/bhishma-600.webp" srcset="./paintings/web/bhishma-300.webp 300w, ./paintings/web/bhishma-600.webp 600w, ./paintings/web/bhishma-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="White-bearded Bhishma stands beneath a palm and five stars." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-palmyra.webp" width="144" height="198" alt="His banner: a golden palmyra palm under five stars, on blue." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1721,7 +1718,7 @@
             </li>
             <li class="c-bhagadatta">
               <div class="face">
-                <img class="figure" src="./paintings/web/bhagadatta-600.webp" srcset="./paintings/web/bhagadatta-300.webp 300w, ./paintings/web/bhagadatta-600.webp 600w, ./paintings/web/bhagadatta-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="King Bhagadatta rides Supratika, an elephant in red and gold." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/bhagadatta-600.webp" srcset="./paintings/web/bhagadatta-300.webp 300w, ./paintings/web/bhagadatta-600.webp 600w, ./paintings/web/bhagadatta-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="King Bhagadatta rides Supratika, an elephant in red and gold." loading="lazy" decoding="async" />
               </div>
               <div class="who">
                 <p class="label">The twelfth day</p>
@@ -1732,7 +1729,7 @@
             </li>
             <li class="c-jayadratha">
               <div class="face">
-                <img class="figure" src="./paintings/web/jayadratha-600.webp" srcset="./paintings/web/jayadratha-300.webp 300w, ./paintings/web/jayadratha-600.webp 600w, ./paintings/web/jayadratha-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Jayadratha stands behind his guards under a silver boar banner." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/jayadratha-600.webp" srcset="./paintings/web/jayadratha-300.webp 300w, ./paintings/web/jayadratha-600.webp 600w, ./paintings/web/jayadratha-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="Jayadratha stands behind his guards under a silver boar banner." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-boar.webp" width="144" height="198" alt="His banner: a silver boar on purple." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1744,7 +1741,7 @@
             </li>
             <li class="c-karna">
               <div class="face">
-                <img class="figure" src="./paintings/web/karna-600.webp" srcset="./paintings/web/karna-300.webp 300w, ./paintings/web/karna-600.webp 600w, ./paintings/web/karna-900.webp 900w" sizes="(min-width: 48rem) 18rem, 62vw" width="1020" height="1360" alt="Karna stands in crimson and bronze under a golden rope banner." loading="lazy" decoding="async" />
+                <img class="figure" src="./paintings/web/karna-600.webp" srcset="./paintings/web/karna-300.webp 300w, ./paintings/web/karna-600.webp 600w, ./paintings/web/karna-900.webp 900w" sizes="(min-width: 68rem) 26rem, (min-width: 48rem) 46vw, min(84vw, 22rem)" width="1020" height="1360" alt="Karna stands in crimson and bronze under a golden rope banner." loading="lazy" decoding="async" />
                 <img class="flag" src="./site/img/emblem-rope.webp" width="144" height="198" alt="His banner: an elephant's rope of gold on dark red." loading="lazy" decoding="async" />
               </div>
               <div class="who">
@@ -1959,7 +1956,7 @@
               <dd><b>verses of the Bhagavad Gita</b><span>Each one compared, letter for letter, with an open dataset of the Sanskrit; each transliteration checked against its own Devanagari.</span></dd>
             </div>
             <div>
-              <dt data-count="quotations-notes">132</dt>
+              <dt data-count="quotations-notes">134</dt>
               <dd><b>quotations from the Mahabharata</b><span>In the notes on the game's people, weapons and chapters. Each stands word for word in the section it cites of K. M. Ganguli's translation.</span></dd>
             </div>
             <div>

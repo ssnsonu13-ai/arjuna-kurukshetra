@@ -16,7 +16,8 @@ import { chapterArt, dress, portrait, warmChapter, type PortraitId } from './pai
 const PAINTED: Readonly<Record<string, readonly PortraitId[]>> = {
   arjuna: ['arjuna'],
   krishna: ['krishna'],
-  foes: ['bhishma', 'drona', 'bhagadatta', 'jayadratha', 'karna'],
+  astras: ['drona'],
+  foes: ['bhishma', 'bhagadatta', 'jayadratha', 'karna'],
 };
 
 /** What to write under each painted warrior. */
@@ -186,17 +187,25 @@ export class Menus {
     el('div', 'brand-deva', 'गाण्डीव', brand).lang = 'sa';
     el('h1', 'brand-name', 'GANDIVA', brand);
     el('div', 'brand-sub', 'Arjuna at Kurukshetra', brand);
+    if (g.cheat) el('div', 'cheat-on', 'Cheat on: every chapter is open, and the pause menu can win the chapter in play', s);
 
     const nav = el('nav', 'menu', '', s);
     const save = g.save;
     if (hasProgress(save) && !save.finished) {
       const m = CHAPTER_META[save.chapter] ?? CHAPTER_META[0]!;
-      warmChapter(save.chapter);
-      this.button(nav, `Continue  ·  ${m.numeral}. ${m.title}`, () => g.startChapter(save.chapter, save.stage), true);
-      this.button(nav, 'Begin again', () => g.startChapter(0, 0));
+      this.button(nav, `Continue  ·  ${m.numeral}. ${m.title}`, () => {
+        warmChapter(save.chapter);
+        g.startChapter(save.chapter, save.stage);
+      }, true);
+      this.button(nav, 'Begin again', () => {
+        warmChapter(0);
+        g.startChapter(0, 0);
+      });
     } else {
-      warmChapter(0);
-      this.button(nav, save.finished ? 'Fight the war again' : 'Begin', () => g.startChapter(0, 0), true);
+      this.button(nav, save.finished ? 'Fight the war again' : 'Begin', () => {
+        warmChapter(0);
+        g.startChapter(0, 0);
+      }, true);
     }
     this.button(nav, 'Chapters', () => this.showChapters());
     this.button(nav, 'How to play', () => this.showHow());
@@ -226,6 +235,7 @@ export class Menus {
     const nav = el('nav', 'menu', '', s);
     this.button(nav, 'Resume', () => g.resume(), true);
     this.button(nav, 'Restart from the last checkpoint', () => g.restartStage());
+    if (g.cheat) this.button(nav, 'Win this chapter (cheat)', () => g.winChapter());
     this.button(nav, 'How to play', () => this.showHow());
     this.button(nav, 'Codex', () => this.showCodex());
     this.button(nav, 'Settings', () => this.showSettings());
@@ -456,7 +466,7 @@ export class Menus {
     const s = this.begin('chapterDone', 'panel done');
     const art = chapterArt(info.index);
     // the same cut the card at the start of the chapter asked for, so it is found and not fetched again
-    if (art) dress(el('img', 'done-art', '', s), art, 'max(100vw, 177.78vh)', '');
+    if (art) dress(el('img', 'done-art', '', s), art, 'max(100vw, 177.78vh)');
     el('div', 'kicker', `Chapter ${m.numeral} complete`, s);
     const head = el('div', 'done-head', '', s);
     el('h2', '', m.title, head);

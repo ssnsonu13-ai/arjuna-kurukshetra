@@ -210,9 +210,9 @@ async function paintings(browser, base) {
     g.noProblems();
   });
 
-  await check('desktop: the Codex shows the seven warriors as they are painted, Drona among them', async () => {
+  await check('desktop: the Codex shows the seven warriors as they are painted, Drona beside the astras he taught', async () => {
     await g.click('Codex');
-    const want = { Arjuna: ['Arjuna'], Krishna: ['Krishna'], 'Those He Faces': ['Bhishma', 'Drona', 'Bhagadatta', 'Jayadratha', 'Karna'] };
+    const want = { Arjuna: ['Arjuna'], Krishna: ['Krishna'], 'The Astras': ['Drona'], 'Those He Faces': ['Bhishma', 'Bhagadatta', 'Jayadratha', 'Karna'] };
     for (const [entry, names] of Object.entries(want)) {
       await g.page.locator('.menus .codex-list button', { hasText: entry }).first().click();
       await g.page.waitForFunction(() => [...document.querySelectorAll('.codex-art img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20_000 });
@@ -440,6 +440,41 @@ async function desktop(browser, base) {
     s = await g.snap();
     equal(s.state, 'play', 'after Resume');
     g.noProblems();
+  });
+
+  await check('desktop: the cheat opens every chapter and wins the one in play, and sets no record', async () => {
+    const c = await open(browser, base, { width: 1280, height: 720, query: 'quality=low&cheat' });
+    try {
+      let s = await c.snap();
+      equal(s.unlocked, 4, '?cheat opens every chapter');
+      await c.click('Chapters');
+      equal(await c.page.locator('.menus .chapter.locked').count(), 0, 'chapters still locked');
+      await c.page.locator('.menus .chapter', { hasText: 'The Wheel' }).first().click();
+      s = await c.snap();
+      equal([s.state, s.chapter], ['play', 4], 'chapter V started from the list');
+      await c.page.keyboard.press('Escape');
+      await c.page.waitForFunction(() => window.__gandiva.snapshot().state === 'paused', null, { timeout: 5_000 });
+      await c.click('Win this chapter (cheat)');
+      equal(await c.heading(), 'The Wheel', 'the chapter-complete screen');
+      s = await c.snap();
+      assert(s.finished, 'winning the last chapter finishes the war');
+      const records = await c.page.evaluate(() => Object.keys(window.__gandiva.game.save.records).length);
+      equal(records, 0, 'records set by the cheat');
+      await c.click('Continue');
+      equal(await c.heading(), 'The war is over', 'the ending');
+      // typed on the keyboard: "jaya" in play wins the chapter
+      await c.page.evaluate(() => window.__gandiva.game.startChapter(1, 0));
+      await c.page.keyboard.type('jaya');
+      equal(await c.heading(), 'The Bed of Arrows', 'the chapter won by typing');
+      c.noProblems();
+    } finally {
+      await c.context.close();
+    }
+    // and without the cheat, the word does nothing
+    await g.page.evaluate(() => window.__gandiva.game.startChapter(0, 0));
+    await g.page.keyboard.type('jaya');
+    equal((await g.snap()).state, 'play', 'without the cheat, "jaya" won the chapter');
+    await g.page.evaluate(() => window.__gandiva.game.toTitle());
   });
 
   await check('desktop: a fall brings counsel from the Gita, and Arise puts Arjuna back', async () => {

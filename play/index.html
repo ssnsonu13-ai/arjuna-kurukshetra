@@ -76,6 +76,8 @@
         position: fixed;
         inset: 0;
         z-index: 20;
+        /* never in the way of a tap, not even while it fades */
+        pointer-events: none;
         transition: opacity 0.7s ease, visibility 0s;
       }
       #opening img {

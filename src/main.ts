@@ -9,8 +9,22 @@ const UPRIGHT = '(orientation: portrait) and (max-width: 640px) and (pointer: co
  * The opening painting lies behind the loading screen and behind the hint to turn the phone, and is
  * taken away when the game itself is to be seen. It is the same file the home page shows.
  */
+const openingPic = document.getElementById('opening');
+const openingAt = openingPic ? { parent: openingPic.parentNode, next: openingPic.nextSibling } : null;
+let openingOut = 0;
 function opening(shown: boolean): void {
-  document.getElementById('opening')?.classList.toggle('gone', !shown);
+  if (!openingPic || !openingAt?.parent) return;
+  window.clearTimeout(openingOut);
+  if (shown) {
+    // put back, if it was taken out: a <picture> chooses its file again when it returns
+    if (!openingPic.isConnected) openingAt.parent.insertBefore(openingPic, openingAt.next);
+    openingPic.classList.remove('gone');
+    return;
+  }
+  openingPic.classList.add('gone');
+  // Once faded, it leaves the page. Left in it, the <picture> would fetch the other cut of the painting
+  // the moment the phone was turned, a file that is then never shown.
+  openingOut = window.setTimeout(() => openingPic.remove(), 800);
 }
 
 /** Is the hint to turn the phone up? Then the painting stays behind it. */
@@ -75,6 +89,26 @@ function watchUpright(game: { pause(): void }): void {
   });
 }
 
+/**
+ * The cheat. ?cheat in the address, or "gandiva" typed on the keyboard, opens every chapter; with it on,
+ * "jaya" typed in play wins the chapter (the pause menu offers the same, for a phone).
+ */
+function watchCheat(game: { enableCheat(): void; winChapter(): void }, params: URLSearchParams): void {
+  if (params.has('cheat')) game.enableCheat();
+  let typed = '';
+  window.addEventListener('keydown', (e) => {
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+    typed = (typed + e.key.toLowerCase()).slice(-12);
+    if (typed.endsWith('gandiva')) {
+      typed = '';
+      game.enableCheat();
+    } else if (typed.endsWith('jaya')) {
+      typed = '';
+      game.winChapter();
+    }
+  });
+}
+
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   if (import.meta.env.DEV && (params.has('gallery') || params.has('cast'))) {
@@ -109,6 +143,7 @@ async function main(): Promise<void> {
   game.draw();
   game.start();
   watchUpright(game);
+  watchCheat(game, params);
   bootDone();
 }
 

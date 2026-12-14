@@ -791,13 +791,27 @@ em {
 .chapter-card.lit .cc-art {
   opacity: 0.62;
 }
+/*
+ * A shade between the painting and the words, darkest where the words stand, so that the small lines
+ * (the day, the stage) read as clearly as the title on every one of the five paintings.
+ */
+.chapter-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 62% 46% at 50% 50%, rgba(8, 5, 3, 0.72), rgba(8, 5, 3, 0.4) 62%, rgba(8, 5, 3, 0.08) 100%);
+  pointer-events: none;
+}
+.cc-words {
+  z-index: 1;
+}
 .cc-words {
   position: relative;
   display: grid;
   justify-items: center;
   gap: 6px;
   text-align: center;
-  text-shadow: 0 2px 18px rgba(8, 5, 3, 0.85);
+  text-shadow: 0 1px 3px rgba(8, 5, 3, 0.9), 0 2px 18px rgba(8, 5, 3, 0.85);
 }
 .cc-kicker {
   font: 400 15px/1.2 var(--serif);
@@ -1240,6 +1254,14 @@ em {
   font: 15px var(--sans);
 }
 
+/* the line under the name on the title screen while the cheat is on */
+.cheat-on {
+  margin: -8px 0 14px;
+  font: 13px/1.4 var(--sans);
+  color: var(--saffron);
+  text-align: center;
+}
+
 /* --- chapters --- */
 
 .chapters {
@@ -1279,6 +1301,17 @@ em {
   aspect-ratio: 16 / 9;
   border-radius: 3px;
   object-fit: cover;
+}
+@media (max-width: 560px) {
+  .chapter {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+  .ch-art {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+  }
 }
 .ch-num {
   font: 400 34px/1 var(--serif);
@@ -1389,13 +1422,17 @@ em {
 }
 /* The painting of the chapter just fought through, above the tally. */
 .done-art {
-  width: 100%;
+  display: block;
+  width: min(100%, 50vh * 16 / 9);
   height: auto;
-  max-height: 26vh;
-  margin-bottom: 4px;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto 4px;
   border-radius: 3px;
-  object-fit: cover;
-  object-position: 50% 42%;
+}
+@media (max-height: 480px) {
+  .done-art {
+    width: min(100%, 40vh * 16 / 9);
+  }
 }
 .up-next {
   margin-bottom: 20px;
@@ -1614,6 +1651,27 @@ em {
 .is-touch .boss {
   top: calc(12px + var(--safe-t));
   width: min(360px, 40vw);
+}
+/* a narrow bar keeps the name on one line: the face beside it goes */
+.is-touch .boss-face {
+  display: none;
+}
+
+/*
+ * A screen taller than it is wide (a phone played upright) shows the chapter's painting whole, across
+ * the top, rather than the middle quarter of it: the people in it are spread across its width.
+ */
+@media (max-aspect-ratio: 4/5) {
+  .cc-art {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    top: 9%;
+    bottom: auto;
+  }
+  .chapter-card {
+    align-content: end;
+    padding-bottom: 22vh;
+  }
 }
 
 /* ------------------------------------------------------------ responsive */

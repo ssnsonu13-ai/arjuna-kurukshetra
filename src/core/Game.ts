@@ -34,6 +34,7 @@ import { clamp, clamp01 } from './math';
 import { pixelRatioFor, resolveQuality, type QualitySpec } from './quality';
 import {
   browserStorage,
+  CHAPTER_COUNT,
   completeChapter,
   eraseProgress,
   loadSave,
@@ -129,6 +130,11 @@ export class Game {
   /** What [F] would do right now. */
   prompt: Prompt | null = null;
   readonly debug = { auto: false };
+  /**
+   * The cheat is on: every chapter is open, and the pause menu offers to win the chapter in play.
+   * Turned on by adding ?cheat to the address, or by typing "gandiva" on the title screen.
+   */
+  cheat = false;
 
   private readonly storage: StorageLike | null;
   private readonly follow: Followed = { x: 0, y: 0, z: 0, mounted: false };
@@ -414,10 +420,33 @@ export class Game {
     });
   }
 
-  onChapterDone(index: number): void {
+  /** Open every chapter, for this visit; the chapters reached stay open after it. */
+  enableCheat(): void {
+    if (this.cheat) return;
+    this.cheat = true;
+    this.save.unlocked = CHAPTER_COUNT - 1;
+    this.persist();
+    this.audio.ui('select');
+    // the screen up now is drawn again, so it shows what the cheat changed
+    if (this.menus.current === 'title') this.menus.showTitle();
+    else if (this.menus.current === 'chapters') this.menus.showChapters();
+    else if (this.menus.current === 'pause') this.menus.showPause();
+  }
+
+  /** The cheat's other half: the chapter in play is won at once, and the next one opened. No record is kept of it. */
+  winChapter(): void {
+    if (!this.cheat || (this.state !== 'play' && this.state !== 'paused')) return;
+    this.audio.setPaused(false);
+    this.onChapterDone(this.campaign.chapter, true);
+  }
+
+  onChapterDone(index: number, cheated = false): void {
     const s = this.stats;
     const acc = accuracy(s.hits, s.shots);
+    const records = this.save.records;
     this.save = completeChapter(this.save, index, Math.round(s.seconds), acc);
+    // a chapter won by the cheat sets no best time
+    if (cheated) this.save.records = records;
     this.persist();
     this.leavePlay();
     this.audio.gong();
