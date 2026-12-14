@@ -130,6 +130,10 @@ At most two men press Arjuna with blades at once and at most three archers aim a
 
 **Art.** Low-polygon figures built from boxes and cylinders in code, flat-shaded and vertex-coloured, in an earth palette of saffron, crimson, bone and bronze. Armies in the distance are drawn as instanced crowds. The banners are painted on a canvas at start-up. The game loads no image, model or audio files: its only binary assets are the files of one typeface, Tiro Devanagari Sanskrit, upright and italic, under the Open Font License. The pictures in `site/img/` and `docs/img/` are taken from the running game and are used only by the home page and by these documents.
 
+**The living ground.** Grass, kusha clumps, shrubs, wild flowers and stones cover the plain (`src/world/Flora.ts`). Each kind is one draw call: a single square tile of instances that the vertex shader wraps around the camera, so the cover goes wherever the hero goes for a fixed cost. The shader computes the ground height and a meadow pattern with the same formulas as `heightAt` and `meadow` in `src/world/terrain.ts`, so plants stand on the ground and grow where the ground is painted green: thick in the Pandava camp, thinner where the hosts trample the middle of the field, never in the river bed. The blades sway in a gusting wind and part around Arjuna's feet. Dust hangs in the low sun. A second, shadowless light from the side away from the sun stands for the glow off the sunlit dust, so a figure with the sun behind it keeps its colours.
+
+**Hair and cloth.** The named heroes have long hair, the ends of their waist-cloths, the front pleats of the dhoti, streamers behind a crown and the ends of an upper cloth that swing as they move (`src/art/cloth.ts`). Each is a short chain of points stepped once a frame, held by one body part, drawn toward its resting line, pushed by the wind and kept outside the body by a few capsules, and drawn as a tapering ribbon. Arjuna also leans into his turns, sinks into his knees when he lands, sways his hips and shoulders against each other as he runs, and shifts his weight and looks about when he stands.
+
 **Sound.** All of it is synthesised with the Web Audio API when the game starts: a drone in the manner of a tanpura, frame drums, a bamboo-flute line that changes with the mood of the scene (calm, march, battle, a great fight, lament), and every effect from the bowstring to the conch.
 
 ## Saving
@@ -154,9 +158,11 @@ The renderer picks one of three presets from the device, and the choice can be o
 | Medium | 2.1 million | 1024 | 1700 | 170 | 2400 |
 | High | 3.2 million | 2048 | 2750 | 230 | 3600 |
 
+The ground cover scales with the preset too: 2,000 near and 1,400 far tufts of grass on low, 4,500 and 3,000 on medium, 8,000 and 5,000 on high, with shrubs, flowers, stones and dust in proportion.
+
 A device with a touch screen as its main pointer starts on low (medium if it reports at least 8 cores and 6 GB); a desktop with 4 cores or 4 GB or less starts on medium; anything else starts on high. The pixel ratio is lowered until the canvas fits the preset's pixel budget, so a 4K screen does not draw four times the pixels.
 
-The production build is about 99 kB of game code and 136 kB of three.js after gzip, in separate files so that a game update does not make a browser fetch three.js again.
+The production build is about 108 kB of game code and 136 kB of three.js after gzip, in separate files so that a game update does not make a browser fetch three.js again.
 
 ## Phones
 

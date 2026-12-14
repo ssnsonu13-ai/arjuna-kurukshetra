@@ -171,6 +171,7 @@ export class Sky {
   readonly dome: Mesh;
   readonly sun: DirectionalLight;
   readonly hemi: HemisphereLight;
+  readonly bounce: DirectionalLight;
   readonly sunDir = new Vector3(1, 0.3, 0);
   readonly fog: FogExp2;
   /** Where the shadow camera looks; follow the player with this. */
@@ -226,6 +227,11 @@ export class Sky {
       s.normalBias = 0.05;
     }
     scene.add(this.sun);
+    // Light thrown back off the sunlit dust, from the side away from the sun:
+    // keeps a figure with the sun behind it from turning into a silhouette.
+    this.bounce = new DirectionalLight(0xffffff, 0.6);
+    scene.add(this.bounce);
+    scene.add(this.bounce.target);
     scene.add(this.shadowTarget);
     this.sun.target = this.shadowTarget;
 
@@ -283,12 +289,16 @@ export class Sky {
     this.hemi.color.copy(this.cTop).lerp(this.cHorizon, 0.55);
     this.hemi.groundColor.copy(this.cGround);
     this.hemi.intensity = c.ambient;
+    this.bounce.color.copy(this.cSun).lerp(this.cGround, 0.35);
+    this.bounce.intensity = c.sunIntensity * 0.32;
   }
 
   /** Keep the dome and the shadow frustum centred on the action. */
   follow(x: number, y: number, z: number): void {
     this.dome.position.set(x, 0, z);
     this.shadowTarget.position.set(x, y, z);
+    this.bounce.target.position.set(x, y, z);
+    this.bounce.position.set(x - this.sunDir.x * 50, y + 18, z - this.sunDir.z * 50);
     this.sun.position.set(x + this.sunDir.x * 110, y + Math.max(0.2, this.sunDir.y) * 110 + 8, z + this.sunDir.z * 110);
   }
 

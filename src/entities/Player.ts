@@ -139,6 +139,13 @@ export class Player implements Hittable {
   private sinceHurt = 99;
   private poseAim = 0;
   private stepT = 0;
+  /** 1 at the moment of landing, fading: the knees take the fall. */
+  private landT = 0;
+  /** Facing a frame ago and the smoothed rate of turning, for leaning into turns. */
+  private lastYaw = Math.PI / 2;
+  private turnRate = 0;
+  /** Smoothed ground speed, so a stop settles instead of snapping. */
+  private gait = 0;
   /** Whether Indra's diadem is on his head, and the two heads the rig can wear. */
   private crowned = true;
   private bareHead: BufferGeometry | null = null;
@@ -476,6 +483,7 @@ export class Player implements Hittable {
         this.air = 0;
         this.vy = 0;
         this.onGround = true;
+        this.landT = 1;
         game.fx.puff(this.x, ground, this.z, 3, 0.25, 0.7, 1);
         game.audio.thud(this.x, this.z, 0.35);
       }
@@ -755,6 +763,30 @@ export class Player implements Hittable {
       poseRun(s, this.phase, clamp01((this.moving - 2.6) / 5.4), 'bow');
     } else {
       poseIdle(s, t, 'bow');
+    }
+    // Lean into turns and accelerations, and take a landing in the knees.
+    if (dt > 0) {
+      let dy = this.yaw - this.lastYaw;
+      if (dy > Math.PI) dy -= TAU;
+      if (dy < -Math.PI) dy += TAU;
+      this.turnRate = damp(this.turnRate, clamp(dy / dt, -8, 8), 10, dt);
+      this.lastYaw = this.yaw;
+      this.landT = Math.max(0, this.landT - dt * 3.2);
+      this.gait = damp(this.gait, this.moving, 6, dt);
+    }
+    if (this.alive && !this.poseOverride && !this.mounted && this.rollT < 0) {
+      const sp = clamp01(this.gait / SPRINT);
+      s.roll += clamp(-this.turnRate * 0.045 * (0.3 + sp), -0.22, 0.22);
+      s.headYaw += clamp(this.turnRate * 0.05, -0.25, 0.25);
+      if (this.landT > 0) {
+        const k = Math.sin(this.landT * Math.PI) * this.landT;
+        s.y -= 0.09 * k;
+        s.lHip += 0.35 * k;
+        s.rHip += 0.35 * k;
+        s.lKnee += 0.7 * k;
+        s.rKnee += 0.7 * k;
+        s.lean += 0.18 * k;
+      }
     }
     if (this.alive && !this.poseOverride) {
       if (this.strikeT >= 0) poseBowStrike(s, this.strikeT);

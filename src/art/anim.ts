@@ -10,6 +10,15 @@ export type Carry = 'none' | 'sword' | 'spear' | 'bow';
 /** Standing at ease, breathing. */
 export function poseIdle(p: Pose, t: number, carry: Carry = 'none'): void {
   const breath = Math.sin(t * 1.7);
+  // weight drifts from foot to foot, and the gaze wanders over the field
+  const shift = Math.sin(t * 0.55) * 0.6 + Math.sin(t * 0.23 + 1.1) * 0.4;
+  p.roll = shift * 0.025;
+  p.torsoRoll = -shift * 0.03;
+  p.lHip = 0.04 + shift * 0.03;
+  p.rHip = 0.04 - shift * 0.03;
+  p.lKnee = 0.06 + Math.max(0, -shift) * 0.1;
+  p.rKnee = 0.06 + Math.max(0, shift) * 0.1;
+  p.headYaw = Math.sin(t * 0.31 + 0.4) * 0.22 + Math.sin(t * 0.77) * 0.05;
   p.torsoPitch = 0.03 + breath * 0.012;
   p.headPitch = -0.02 - breath * 0.01;
   p.lAbd = 0.1;
@@ -80,11 +89,18 @@ export function poseRun(p: Pose, phase: number, speed: number, carry: Carry = 'n
   const kneeAmp = lerp(0.65, 1.7, s);
   p.lKnee = 0.12 + kneeAmp * Math.max(0, cs) ** 1.4;
   p.rKnee = 0.12 + kneeAmp * Math.max(0, -cs) ** 1.4;
-  p.y = -0.02 - 0.035 * s + 0.045 * Math.abs(sn) * lerp(0.5, 1, s);
-  p.lean = lerp(0.06, 0.3, s);
-  p.torsoYaw = -0.14 * sn * lerp(0.6, 1, s);
-  p.torsoRoll = 0.03 * cs;
+  // the body is highest as a leg passes under it (twice a stride), lowest at each footfall
+  p.y = -0.025 - 0.035 * s + 0.05 * (1 - Math.abs(sn)) ** 0.8 * lerp(0.6, 1, s) - 0.02;
+  p.lean = lerp(0.07, 0.3, s) + 0.025 * Math.abs(cs);
+  // hips swing with the legs, shoulders against them; the head stays level
+  p.twist = 0.07 * sn * lerp(1, 0.6, s);
+  p.torsoYaw = -0.2 * sn * lerp(0.7, 1, s);
+  p.roll = 0.035 * sn * lerp(1, 0.5, s);
+  p.torsoRoll = 0.03 * cs - p.roll * 0.6;
+  p.headYaw = -(p.twist + p.torsoYaw) * 0.7;
   p.headPitch = -lerp(0.03, 0.16, s);
+  p.lHipAbd = 0.03;
+  p.rHipAbd = 0.03;
   const armAmp = lerp(0.35, 0.95, s);
   p.lFlex = -armAmp * sn;
   p.rFlex = armAmp * sn;

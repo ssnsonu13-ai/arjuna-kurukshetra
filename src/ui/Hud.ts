@@ -35,6 +35,14 @@ export class Hud {
   private readonly hpFill: HTMLElement;
   private readonly hpBar: HTMLElement;
   private readonly tejasFill: HTMLElement;
+  /** The life just lost, shown pale behind the bar and draining after it. */
+  private readonly hpLag: HTMLElement;
+  private readonly hpNum: HTMLElement;
+  private readonly tejasNum: HTMLElement;
+  private lagHp = 1;
+  private lagHold = 0;
+  private shownHp = -1;
+  private shownTejas = -1;
   private readonly conchPip: HTMLElement;
   private readonly slots: HTMLElement;
   private slotNodes: HTMLElement[] = [];
@@ -98,12 +106,19 @@ export class Hud {
 
     // --- vitals ---
     const vitals = el('div', 'vitals', '', this.play);
+    const emblem = el('div', 'emblem', '', vitals);
+    emblem.innerHTML = icon('gandiva');
+    emblem.title = 'Gāṇḍīva';
     this.hpBar = el('div', 'vital prana', '', vitals);
     el('span', 'vital-cap', 'प्राण · Prāṇa', this.hpBar).lang = 'sa';
-    this.hpFill = el('div', 'vital-fill', '', el('div', 'vital-track', '', this.hpBar));
+    const hpTrack = el('div', 'vital-track', '', this.hpBar);
+    this.hpLag = el('div', 'vital-lag', '', hpTrack);
+    this.hpFill = el('div', 'vital-fill', '', hpTrack);
+    this.hpNum = el('span', 'vital-num', '100', this.hpBar);
     const tj = el('div', 'vital tejas', '', vitals);
     el('span', 'vital-cap', 'तेजस् · Tejas', tj).lang = 'sa';
     this.tejasFill = el('div', 'vital-fill', '', el('div', 'vital-track', '', tj));
+    this.tejasNum = el('span', 'vital-num', '', tj);
     this.conchPip = el('div', 'conch-pip', '', vitals);
     this.conchPip.innerHTML = icon('conch');
     this.conchPip.title = 'Devadatta, the conch';
@@ -365,6 +380,23 @@ export class Hud {
     const hp = clamp01(p.hp / p.maxHp);
     this.hpFill.style.transform = `scaleX(${hp.toFixed(3)})`;
     this.hpBar.classList.toggle('low', hp < 0.3);
+    // the lost life lingers for a moment, then drains down to the bar
+    if (hp >= this.lagHp) {
+      this.lagHp = hp;
+      this.lagHold = 0;
+    } else if (this.lagHold < 0.55) this.lagHold += dt;
+    else this.lagHp = Math.max(hp, this.lagHp - dt * 0.6);
+    this.hpLag.style.transform = `scaleX(${this.lagHp.toFixed(3)})`;
+    const hpShown = Math.ceil(p.hp);
+    if (hpShown !== this.shownHp) {
+      this.shownHp = hpShown;
+      this.hpNum.textContent = String(Math.max(0, hpShown));
+    }
+    const tejasShown = Math.floor(p.tejas);
+    if (tejasShown !== this.shownTejas) {
+      this.shownTejas = tejasShown;
+      this.tejasNum.textContent = String(Math.max(0, tejasShown));
+    }
     this.tejasFill.style.transform = `scaleX(${clamp01(p.tejas / TEJAS_MAX).toFixed(3)})`;
     this.conchPip.classList.toggle('ready', p.conchCooldown <= 0 && game.rules.conch);
     this.conchPip.classList.toggle('hidden', !game.rules.conch);

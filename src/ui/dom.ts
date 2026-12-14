@@ -50,6 +50,8 @@ const ICON_PATHS: Record<string, string> = {
   tvashtra: '<circle cx="16" cy="9" r="3.5"/><path d="M9 27c0-6 3-10 7-10s7 4 7 10" /><path d="M5 22c0-4 1.5-7 4-8M27 22c0-4-1.5-7-4-8" opacity=".6"/>',
   // the thunderbolt
   aindra: '<path d="M18 3 8 18h7l-2 11 11-16h-7z" />',
+  gandiva:
+    '<path d="M9 4c9 3 13 9 13 12s-4 9-13 12" /><path d="M9 4v24" stroke-width="1.2" /><path d="M9 16h17M22 12l4 4-4 4" /><path d="M6 14l3 2-3 2" />',
   conch: '<path d="M7 10c6-6 17-4 18 5s-8 13-14 9c-4-3-3-9 2-10 4-1 7 2 5 5" />',
 };
 

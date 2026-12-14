@@ -9,6 +9,34 @@ import type { BufferGeometry } from 'three';
 import { ball, box, cone, cyl, limb, merge, moved, torus } from './geo';
 import { PAL } from './palette';
 import { BODY, BODY_PART_COUNT, P } from './skeleton';
+import type { Xf } from './geo';
+
+/*
+ * The named heroes are few and seen close, so they are turned with about twice
+ * the facets of the rank and file: rounder limbs, a smoother head.
+ */
+const FINE = 1.8;
+
+/** A colour made lighter (k > 1) or darker (k < 1). */
+function shade(hex: number, k: number): number {
+  const r = Math.min(255, Math.round(((hex >> 16) & 255) * k));
+  const g = Math.min(255, Math.round(((hex >> 8) & 255) * k));
+  const b = Math.min(255, Math.round((hex & 255) * k));
+  return (r << 16) | (g << 8) | b;
+}
+function cylF(rTop: number, rBottom: number, h: number, color: number, xf?: Xf, segments = 7): BufferGeometry {
+  return cyl(rTop, rBottom, h, color, xf, Math.round(segments * FINE));
+}
+function coneF(r: number, h: number, color: number, xf?: Xf, segments = 7): BufferGeometry {
+  return cone(r, h, color, xf, Math.round(segments * FINE));
+}
+function ballF(r: number, color: number, xf?: Xf): BufferGeometry {
+  return ball(r, color, xf, 2);
+}
+function limbF(length: number, rTop: number, rBottom: number, color: number): BufferGeometry {
+  return cyl(rTop, rBottom, length, color, { t: [0, -length / 2, 0] }, 12);
+}
+
 
 export type Headgear = 'none' | 'kirita' | 'crown' | 'peacock' | 'helmet' | 'turban' | 'topknot';
 
@@ -189,32 +217,32 @@ export function buildFigure(look: Look): BufferGeometry[] {
   // --- pelvis: hips, the skirt of the dhoti, sash ---
   const pelvis = parts[P.Pelvis]!;
   pelvis.push(box(0.33, 0.2, 0.2, look.dhoti, { t: [0, -0.02, 0] }));
-  pelvis.push(cyl(0.185, 0.235, 0.36, look.dhoti, { t: [0, -0.2, 0], s: [1, 1, 0.78] }, 8));
+  pelvis.push(cylF(0.185, 0.235, 0.36, look.dhoti, { t: [0, -0.2, 0], s: [1, 1, 0.78] }, 8));
   if (look.sash !== undefined) {
-    pelvis.push(cyl(0.2, 0.2, 0.075, look.sash, { t: [0, 0.07, 0], s: [1, 1, 0.8] }, 8));
+    pelvis.push(cylF(0.2, 0.2, 0.075, look.sash, { t: [0, 0.07, 0], s: [1, 1, 0.8] }, 8));
     pelvis.push(box(0.11, 0.42, 0.025, look.sash, { t: [0.02, -0.16, 0.165], r: [0.06, 0, 0] }));
     pelvis.push(box(0.11, 0.035, 0.03, trim, { t: [0.02, -0.37, 0.178] }));
   }
-  pelvis.push(cyl(0.205, 0.205, 0.03, trim, { t: [0, 0.03, 0], s: [1, 1, 0.8] }, 8));
+  pelvis.push(cylF(0.205, 0.205, 0.03, trim, { t: [0, 0.03, 0], s: [1, 1, 0.8] }, 8));
 
   // --- torso ---
   const torso = parts[P.Torso]!;
   const chest = look.armor ?? look.skin;
-  torso.push(cyl(0.225, 0.165, 0.48, chest, { t: [0, 0.28, 0], s: [1, 1, 0.62] }, 8));
-  torso.push(ball(0.085, look.armor ?? look.skin, { t: [0.2, 0.455, 0] }));
-  torso.push(ball(0.085, look.armor ?? look.skin, { t: [-0.2, 0.455, 0] }));
-  torso.push(cyl(0.052, 0.062, 0.1, look.skin, { t: [0, 0.545, 0] }, 6));
+  torso.push(cylF(0.225, 0.165, 0.48, chest, { t: [0, 0.28, 0], s: [1, 1, 0.62] }, 8));
+  torso.push(ballF(0.085, look.armor ?? look.skin, { t: [0.2, 0.455, 0] }));
+  torso.push(ballF(0.085, look.armor ?? look.skin, { t: [-0.2, 0.455, 0] }));
+  torso.push(cylF(0.052, 0.062, 0.1, look.skin, { t: [0, 0.545, 0] }, 6));
   if (look.armor !== undefined) {
     // breastplate bosses, shoulder guards and edging
-    torso.push(ball(0.075, trim, { t: [0.085, 0.37, 0.115], s: [1, 1, 0.5] }));
-    torso.push(ball(0.075, trim, { t: [-0.085, 0.37, 0.115], s: [1, 1, 0.5] }));
+    torso.push(ballF(0.075, trim, { t: [0.085, 0.37, 0.115], s: [1, 1, 0.5] }));
+    torso.push(ballF(0.075, trim, { t: [-0.085, 0.37, 0.115], s: [1, 1, 0.5] }));
     torso.push(box(0.13, 0.05, 0.2, trim, { t: [0.225, 0.5, 0], r: [0, 0, -0.35] }));
     torso.push(box(0.13, 0.05, 0.2, trim, { t: [-0.225, 0.5, 0], r: [0, 0, 0.35] }));
-    torso.push(cyl(0.172, 0.172, 0.035, trim, { t: [0, 0.07, 0], s: [1, 1, 0.64] }, 8));
+    torso.push(cylF(0.172, 0.172, 0.035, trim, { t: [0, 0.07, 0], s: [1, 1, 0.64] }, 8));
   }
   if (look.jewels) {
     torso.push(torus(0.085, 0.014, PAL.gold, { t: [0, 0.475, 0.03], r: [1.15, 0, 0] }, 4, 10));
-    torso.push(ball(0.026, 0xd03a4a, { t: [0, 0.4, 0.14] }));
+    torso.push(ballF(0.026, 0xd03a4a, { t: [0, 0.4, 0.14] }));
   }
   if (look.garland !== undefined) {
     torso.push(torus(0.17, 0.022, look.garland, { t: [0, 0.3, 0.07], r: [1.25, 0, 0], s: [1, 1.5, 1] }, 4, 12));
@@ -227,9 +255,9 @@ export function buildFigure(look: Look): BufferGeometry[] {
     // two quivers slung across the back, fletchings showing over the shoulders
     for (const side of [1, -1]) {
       torso.push(
-        cyl(0.05, 0.042, 0.5, PAL.leather, { t: [0.085 * side, 0.34, -0.17], r: [-0.12, 0, -0.3 * side] }, 6),
+        cylF(0.05, 0.042, 0.5, PAL.leather, { t: [0.085 * side, 0.34, -0.17], r: [-0.12, 0, -0.3 * side] }, 6),
       );
-      torso.push(cyl(0.054, 0.054, 0.03, PAL.gold, { t: [0.15 * side, 0.565, -0.2], r: [-0.12, 0, -0.3 * side] }, 6));
+      torso.push(cylF(0.054, 0.054, 0.03, PAL.gold, { t: [0.15 * side, 0.565, -0.2], r: [-0.12, 0, -0.3 * side] }, 6));
       for (let i = 0; i < 3; i++) {
         torso.push(
           box(0.012, 0.11, 0.012, PAL.bone, {
@@ -243,62 +271,69 @@ export function buildFigure(look: Look): BufferGeometry[] {
 
   // --- head ---
   const head = parts[P.Head]!;
-  head.push(ball(0.112, look.skin, { t: [0, 0.125, 0.008], s: [0.9, 1.08, 0.98] }));
+  head.push(ballF(0.112, look.skin, { t: [0, 0.125, 0.008], s: [0.9, 1.08, 0.98] }));
   head.push(box(0.03, 0.045, 0.035, look.skin, { t: [0, 0.115, 0.115] }));
-  head.push(ball(0.118, look.hair, { t: [0, 0.152, -0.022], s: [0.94, 0.92, 1] }));
+  head.push(ballF(0.118, look.hair, { t: [0, 0.152, -0.022], s: [0.94, 0.92, 1] }));
   // eyes: two dark flecks give the face a direction at any distance
   head.push(box(0.026, 0.012, 0.01, 0x120c0a, { t: [0.042, 0.14, 0.104] }));
   head.push(box(0.026, 0.012, 0.01, 0x120c0a, { t: [-0.042, 0.14, 0.104] }));
   if (look.longHair) {
-    head.push(box(0.2, 0.2, 0.07, look.hair, { t: [0, 0.03, -0.095], r: [0.12, 0, 0] }));
+    // locks falling from under the crown to the nape, fanned behind the ears
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6 - 0.5) * 2.3;
+      const x = Math.sin(a) * 0.1;
+      const z = -Math.cos(a) * 0.085 - 0.02;
+      const tone = i % 2 === 0 ? look.hair : shade(look.hair, 1.35);
+      head.push(ballF(0.048, tone, { t: [x, 0.05, z], r: [0.25, a * 0.4, -a * 0.18], s: [0.82, 2.4, 0.66] }));
+    }
   }
   if (look.beard !== undefined) {
-    head.push(cone(0.085, 0.2, look.beard, { t: [0, -0.005, 0.07], r: [Math.PI - 0.25, 0, 0], s: [1, 1, 0.6] }, 6));
+    head.push(coneF(0.085, 0.2, look.beard, { t: [0, -0.005, 0.07], r: [Math.PI - 0.25, 0, 0], s: [1, 1, 0.6] }, 6));
     head.push(box(0.15, 0.035, 0.03, look.beard, { t: [0, 0.075, 0.1] }));
   }
   if (look.jewels) {
-    head.push(ball(0.024, PAL.gold, { t: [0.108, 0.1, 0.005] }));
-    head.push(ball(0.024, PAL.gold, { t: [-0.108, 0.1, 0.005] }));
+    head.push(ballF(0.024, PAL.gold, { t: [0.108, 0.1, 0.005] }));
+    head.push(ballF(0.024, PAL.gold, { t: [-0.108, 0.1, 0.005] }));
   }
   const hg = look.headgearColor ?? PAL.gold;
   switch (look.headgear) {
     case 'kirita':
       // the diadem Indra set on Arjuna's head: a tall, sun-bright crown
-      head.push(cyl(0.118, 0.122, 0.05, hg, { t: [0, 0.215, 0] }, 8));
-      head.push(cyl(0.085, 0.115, 0.13, hg, { t: [0, 0.3, 0] }, 8));
-      head.push(cone(0.062, 0.13, hg, { t: [0, 0.425, 0] }, 8));
-      head.push(ball(0.03, 0xfff2b0, { t: [0, 0.5, 0] }));
-      head.push(ball(0.028, 0xd03a4a, { t: [0, 0.26, 0.112] }));
-      head.push(ball(0.02, 0x3a7ad0, { t: [0.075, 0.25, 0.085] }));
-      head.push(ball(0.02, 0x3a7ad0, { t: [-0.075, 0.25, 0.085] }));
+      head.push(cylF(0.118, 0.122, 0.05, hg, { t: [0, 0.215, 0] }, 8));
+      head.push(cylF(0.085, 0.115, 0.13, hg, { t: [0, 0.3, 0] }, 8));
+      head.push(coneF(0.062, 0.13, hg, { t: [0, 0.425, 0] }, 8));
+      head.push(ballF(0.03, 0xfff2b0, { t: [0, 0.5, 0] }));
+      head.push(ballF(0.028, 0xd03a4a, { t: [0, 0.26, 0.112] }));
+      head.push(ballF(0.02, 0x3a7ad0, { t: [0.075, 0.25, 0.085] }));
+      head.push(ballF(0.02, 0x3a7ad0, { t: [-0.075, 0.25, 0.085] }));
       break;
     case 'crown':
-      head.push(cyl(0.118, 0.122, 0.05, hg, { t: [0, 0.215, 0] }, 8));
-      head.push(cyl(0.1, 0.116, 0.09, hg, { t: [0, 0.28, 0] }, 8));
-      head.push(cone(0.05, 0.08, hg, { t: [0, 0.36, 0] }, 6));
-      head.push(ball(0.024, 0xd03a4a, { t: [0, 0.25, 0.112] }));
+      head.push(cylF(0.118, 0.122, 0.05, hg, { t: [0, 0.215, 0] }, 8));
+      head.push(cylF(0.1, 0.116, 0.09, hg, { t: [0, 0.28, 0] }, 8));
+      head.push(coneF(0.05, 0.08, hg, { t: [0, 0.36, 0] }, 6));
+      head.push(ballF(0.024, 0xd03a4a, { t: [0, 0.25, 0.112] }));
       break;
     case 'peacock':
-      head.push(cyl(0.118, 0.122, 0.045, hg, { t: [0, 0.213, 0] }, 8));
-      head.push(cyl(0.09, 0.114, 0.08, hg, { t: [0, 0.27, 0] }, 8));
+      head.push(cylF(0.118, 0.122, 0.045, hg, { t: [0, 0.213, 0] }, 8));
+      head.push(cylF(0.09, 0.114, 0.08, hg, { t: [0, 0.27, 0] }, 8));
       // the peacock feather
       head.push(box(0.012, 0.2, 0.012, PAL.peacock, { t: [0.02, 0.4, -0.02], r: [-0.18, 0, -0.12] }));
-      head.push(ball(0.06, PAL.peacock, { t: [0.035, 0.5, -0.04], s: [0.75, 1.15, 0.22] }));
-      head.push(ball(0.032, PAL.peacockEye, { t: [0.035, 0.505, -0.03], s: [0.8, 1.1, 0.3] }));
-      head.push(ball(0.016, PAL.gold, { t: [0.035, 0.505, -0.022], s: [1, 1, 0.4] }));
+      head.push(ballF(0.06, PAL.peacock, { t: [0.035, 0.5, -0.04], s: [0.75, 1.15, 0.22] }));
+      head.push(ballF(0.032, PAL.peacockEye, { t: [0.035, 0.505, -0.03], s: [0.8, 1.1, 0.3] }));
+      head.push(ballF(0.016, PAL.gold, { t: [0.035, 0.505, -0.022], s: [1, 1, 0.4] }));
       break;
     case 'helmet':
-      head.push(ball(0.128, hg, { t: [0, 0.165, -0.005], s: [1, 0.95, 1.02] }));
-      head.push(cyl(0.132, 0.132, 0.03, look.trim, { t: [0, 0.165, 0] }, 8));
-      head.push(cone(0.03, 0.09, look.trim, { t: [0, 0.32, 0] }, 6));
+      head.push(ballF(0.128, hg, { t: [0, 0.165, -0.005], s: [1, 0.95, 1.02] }));
+      head.push(cylF(0.132, 0.132, 0.03, look.trim, { t: [0, 0.165, 0] }, 8));
+      head.push(coneF(0.03, 0.09, look.trim, { t: [0, 0.32, 0] }, 6));
       break;
     case 'turban':
       head.push(torus(0.095, 0.05, hg, { t: [0, 0.215, 0], r: [Math.PI / 2, 0, 0] }, 5, 10));
-      head.push(ball(0.085, hg, { t: [0, 0.25, 0], s: [1, 0.7, 1] }));
-      head.push(ball(0.025, look.trim, { t: [0, 0.235, 0.125] }));
+      head.push(ballF(0.085, hg, { t: [0, 0.25, 0], s: [1, 0.7, 1] }));
+      head.push(ballF(0.025, look.trim, { t: [0, 0.235, 0.125] }));
       break;
     case 'topknot':
-      head.push(ball(0.05, look.hair, { t: [0, 0.27, -0.01] }));
+      head.push(ballF(0.05, look.hair, { t: [0, 0.27, -0.01] }));
       break;
     case 'none':
       break;
@@ -310,17 +345,17 @@ export function buildFigure(look: Look): BufferGeometry[] {
     [P.UArmR, P.LArmR],
   ] as const) {
     const u = parts[upper]!;
-    u.push(limb(BODY.upperArm, 0.06, 0.05, look.skin));
+    u.push(limbF(BODY.upperArm, 0.06, 0.05, look.skin));
     if (look.jewels || look.armor !== undefined) {
-      u.push(cyl(0.062, 0.058, 0.04, trim, { t: [0, -0.11, 0] }, 6));
+      u.push(cylF(0.062, 0.058, 0.04, trim, { t: [0, -0.11, 0] }, 6));
     }
     const l = parts[lower]!;
-    l.push(limb(BODY.lowerArm - 0.02, 0.05, 0.04, look.skin));
-    l.push(ball(0.047, look.skin, { t: [0, -BODY.lowerArm, 0], s: [0.85, 1.1, 1] }));
+    l.push(limbF(BODY.lowerArm - 0.02, 0.05, 0.04, look.skin));
+    l.push(ballF(0.047, look.skin, { t: [0, -BODY.lowerArm, 0], s: [0.85, 1.1, 1] }));
     if (look.bracers !== undefined) {
-      l.push(cyl(0.056, 0.048, 0.15, look.bracers, { t: [0, -0.15, 0] }, 6));
+      l.push(cylF(0.056, 0.048, 0.15, look.bracers, { t: [0, -0.15, 0] }, 6));
     } else if (look.jewels) {
-      l.push(cyl(0.048, 0.046, 0.03, trim, { t: [0, -0.23, 0] }, 6));
+      l.push(cylF(0.048, 0.046, 0.03, trim, { t: [0, -0.23, 0] }, 6));
     }
   }
 
@@ -330,11 +365,11 @@ export function buildFigure(look: Look): BufferGeometry[] {
     [P.ThighR, P.ShinR],
   ] as const) {
     const t = parts[thigh]!;
-    t.push(limb(BODY.thigh, 0.092, 0.07, look.dhoti));
+    t.push(limbF(BODY.thigh, 0.092, 0.07, look.dhoti));
     const s = parts[shin]!;
-    s.push(limb(BODY.shin - 0.03, 0.066, 0.05, look.skin));
+    s.push(limbF(BODY.shin - 0.03, 0.066, 0.05, look.skin));
     s.push(box(0.095, 0.07, 0.235, look.skin, { t: [0, -BODY.shin + 0.035, 0.06] }));
-    if (look.jewels) s.push(cyl(0.056, 0.056, 0.03, trim, { t: [0, -BODY.shin + 0.1, 0] }, 6));
+    if (look.jewels) s.push(cylF(0.056, 0.056, 0.03, trim, { t: [0, -BODY.shin + 0.1, 0] }, 6));
   }
 
   return parts.map((list) => merge(list));

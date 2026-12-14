@@ -15,7 +15,9 @@ import {
   type Object3D,
 } from 'three';
 import { clamp, lerp } from '../core/math';
+import { BodyHull, Strand, type StrandSpec } from './cloth';
 import { buildFigure, type Look } from './figures';
+import { PAL } from './palette';
 import { BODY, BODY_PART_COUNT, P, Pose, makeMatrices, solveSkeleton } from './skeleton';
 import { arrowGeometry, bowGeometry, type BowStyle } from './weapons';
 
@@ -43,6 +45,20 @@ export class HeroRig {
   readonly scale: number;
   private readonly meshes: Mesh[] = [];
   private readonly attachments: Attachment[] = [];
+  private readonly strands: Strand[] = [];
+  private readonly hull = new BodyHull();
+
+  /** Every hero figure made, so their cloth can be stepped once a frame. */
+  private static readonly all = new Set<HeroRig>();
+
+  /** Swing every visible figure's hair and cloth after the frame's poses are solved. */
+  static stepAll(dt: number, time: number): void {
+    for (const rig of HeroRig.all) {
+      if (rig.strands.length === 0 || !rig.group.parent || !rig.group.visible) continue;
+      rig.hull.update(rig.m, rig.scale);
+      for (const s of rig.strands) s.step(rig.m, dt, time, rig.hull.capsules);
+    }
+  }
 
   constructor(look: Look, scale = 1, shadows = true) {
     this.scale = scale;
@@ -54,6 +70,17 @@ export class HeroRig {
       this.meshes.push(mesh);
       this.group.add(mesh);
     }
+    for (const spec of strandsFor(look)) {
+      const strand = new Strand(spec, scale, shadows);
+      this.strands.push(strand);
+      this.group.add(strand.mesh);
+    }
+    HeroRig.all.add(this);
+  }
+
+  /** Lay hair and cloth along their resting lines (after the figure is placed somewhere new). */
+  settleCloth(): void {
+    for (const s of this.strands) s.reset();
   }
 
   /** Replace the geometry of one body part for good. */
@@ -117,6 +144,90 @@ export class HeroRig {
   get visible(): boolean {
     return this.group.visible;
   }
+}
+
+/** The hair and cloth that swing on a figure of this look. */
+function strandsFor(look: Look): StrandSpec[] {
+  const out: StrandSpec[] = [];
+  if (look.longHair) {
+    out.push({
+      part: P.Head,
+      at: [0, 0.07, -0.1],
+      across: [1, 0, 0],
+      hang: [0, -1, -0.3],
+      length: 0.42,
+      width: 0.17,
+      widthTip: 0.05,
+      color: look.hair,
+      stiffness: 0.22,
+      keep: 0.9,
+    });
+  }
+  if (look.headgear === 'kirita' || look.headgear === 'crown') {
+    // silk streamers tied behind the crown
+    for (const side of [-1, 1]) {
+      out.push({
+        part: P.Head,
+        at: [0.05 * side, 0.22, -0.1],
+        across: [1, 0, 0.3 * side],
+        hang: [0.25 * side, -0.55, -1],
+        length: 0.36,
+        width: 0.04,
+        widthTip: 0.028,
+        color: 0xb3262e,
+        tipColor: PAL.gold,
+        stiffness: 0.05,
+        keep: 0.95,
+        segments: 4,
+      });
+    }
+  }
+  if (look.sash !== undefined) {
+    // the ends of the waist-cloth, knotted at the back
+    for (const side of [-1, 1]) {
+      out.push({
+        part: P.Pelvis,
+        at: [0.06 * side, 0.04, -0.17],
+        across: [1, 0, 0],
+        hang: [0.15 * side, -1, -0.18],
+        length: side > 0 ? 0.52 : 0.42,
+        width: 0.085,
+        widthTip: 0.07,
+        color: look.sash,
+        tipColor: look.trim,
+        stiffness: 0.08,
+      });
+    }
+  }
+  // the front pleats of the dhoti
+  out.push({
+    part: P.Pelvis,
+    at: [0, -0.06, 0.19],
+    across: [1, 0, 0],
+    hang: [0, -1, 0.1],
+    length: 0.46,
+    width: 0.12,
+    widthTip: 0.16,
+    color: look.dhoti,
+    stiffness: 0.18,
+    segments: 4,
+  });
+  if (look.uttariya !== undefined) {
+    for (const side of [-1, 1]) {
+      out.push({
+        part: P.Torso,
+        at: [0.15 * side, 0.46, 0.06],
+        across: [1, 0, 0],
+        hang: [0.1 * side, -1, 0.25],
+        length: 0.6,
+        width: 0.1,
+        widthTip: 0.09,
+        color: look.uttariya,
+        stiffness: 0.1,
+      });
+    }
+  }
+  return out;
 }
 
 /** How far the string travels from brace to full draw, metres. */

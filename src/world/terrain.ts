@@ -57,6 +57,27 @@ export function insideField(x: number, z: number, margin = 0): boolean {
   );
 }
 
+/** 1 in the Pandava camp in the west, fading out toward the field. */
+function campK(x: number): number {
+  return 1 - smoothstep(-250, -170, x);
+}
+
+/** 1 in the trampled middle of the field, 0 in the camps. */
+function dryK(x: number): number {
+  return (1 - smoothstep(190, 300, Math.abs(x))) * (1 - campK(x));
+}
+
+/**
+ * Where grass grows, 0..1: green patches that wander over the plain, thick in
+ * the camp and thinner where the hosts trample the middle. Its GLSL twin in
+ * Flora.ts places the grass, so the two must stay the same formula.
+ */
+export function meadow(x: number, z: number): number {
+  const p = 0.5 + 0.5 * Math.sin(x * 0.043 + 1.7 * Math.cos(z * 0.031)) * Math.cos(z * 0.052 - 1.3 * Math.sin(x * 0.027));
+  const q = 0.5 + 0.5 * Math.sin(x * 0.11 + z * 0.093 + 2.0 * Math.sin(z * 0.07));
+  return smoothstep(0.3, 0.68, 0.7 * p + 0.3 * q + 0.32 * campK(x) - 0.1 * dryK(x));
+}
+
 /** Cheap value noise for colouring the ground (not used for gameplay). */
 function hash(ix: number, iz: number): number {
   let h = (ix * 374761393 + iz * 668265263) | 0;
@@ -135,6 +156,9 @@ export function buildGround(segments: number): Mesh {
   const light = new Color(PAL.dustLight);
   const grass = new Color(PAL.grassDry);
   const mud = new Color(0x5d5a42);
+  const meadowLush = new Color(0x6b843a);
+  const meadowDry = new Color(0x9c8a4c);
+  const dry = new Color();
   const c = new Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -147,6 +171,9 @@ export function buildGround(segments: number): Mesh {
     // Dry grass survives at the edges; the middle is trampled bare.
     const edge = smoothstep(150, 330, Math.max(Math.abs(z), Math.abs(x) * 0.62));
     c.lerp(grass, edge * 0.55 * smoothstep(0.3, 0.8, n2));
+    // Under the grass the earth is darker and greener, so the meadow reads from afar.
+    const m = meadow(x, z);
+    c.lerp(dry.copy(meadowDry).lerp(meadowLush, 1 - dryK(x) * 0.75), m * 0.85);
     // Wet ground by the river.
     const dz = Math.abs(z - FIELD.riverZ);
     c.lerp(mud, smoothstep(FIELD.riverHalfWidth + 30, FIELD.riverHalfWidth, dz) * 0.85);

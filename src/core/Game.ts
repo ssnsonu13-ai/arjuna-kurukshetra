@@ -24,6 +24,8 @@ import { Hud } from '../ui/Hud';
 import { Menus } from '../ui/Menus';
 import { Touch } from '../ui/Touch';
 import { Battlefield, PLACES } from '../world/Battlefield';
+import { Flora } from '../world/Flora';
+import { HeroRig } from '../art/rig';
 import { Markers } from '../world/Markers';
 import { Sky } from '../world/Sky';
 import { CameraRig, type Followed } from './CameraRig';
@@ -104,6 +106,7 @@ export class Game {
   readonly audio = new Audio();
   readonly events = new Emitter<GameEvents>();
   readonly markers: Markers;
+  readonly flora: Flora;
   readonly hud: Hud;
   readonly menus: Menus;
   readonly touch: Touch;
@@ -176,6 +179,7 @@ export class Game {
 
     this.sky = new Sky(this.scene, spec.shadows, spec.shadowSize);
     this.field = new Battlefield(this.scene, spec);
+    this.flora = new Flora(this.scene, spec);
     this.soldiers = new SoldierRenderer(this.scene, spec.unitCap + 120);
     this.horses = new HorseRenderer(this.scene, 150);
     this.blobs = new BlobShadows(this.scene, spec.unitCap + 260);
@@ -640,6 +644,7 @@ export class Game {
     const actors = this.actors;
     for (let i = 0; i < actors.length; i++) actors[i]!.render(this);
     this.player.render(this);
+    HeroRig.stepAll(this.renderDt, this.time);
     this.soldiers.end();
     this.horses.end();
     this.blobs.end();
@@ -652,6 +657,17 @@ export class Game {
       const l = this.rig.shotLook;
       this.sky.follow(l.x, l.y, l.z);
     } else this.sky.follow(p.x, p.y, p.z);
+    const cam = this.camera.position;
+    this.flora.update(
+      this.time,
+      cam.x,
+      cam.z,
+      p.x,
+      p.z,
+      this.sky.sun.color,
+      this.sky.elevation,
+      this.renderer.domElement.height / 720,
+    );
     this.fx.setView(this.renderer.domElement.height, this.camera.fov, this.sky.fogColor, this.sky.fog.density);
     this.renderer.render(this.scene, this.camera);
     // pose blends must not run twice if a frame is drawn again without a tick
