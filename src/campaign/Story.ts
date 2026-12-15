@@ -313,7 +313,11 @@ export class Story {
       const lz = from[5] + (to[5] - from[5]) * k;
       const lh = from[4] + (to[4] - from[4]) * k;
       rig.moveShot(px, y(px, ph, pz), pz, lx, y(lx, lh, lz), lz);
-      if (this.auto && t > 0.05) break;
+      // a click or tap ends the glide where it was going, as it moves on every other story beat
+      if ((t > 0.6 && this.skipped()) || (this.auto && t > 0.05)) {
+        rig.moveShot(to[0], y(to[0], to[1], to[2]), to[2], to[3], y(to[3], to[4], to[5]), to[5]);
+        break;
+      }
     }
   }
 

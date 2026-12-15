@@ -490,6 +490,32 @@ async function desktop(browser, base) {
     await g.page.evaluate(() => window.__gandiva.game.toTitle());
   });
 
+  await check('desktop: a player who clicks through the opening has Arjuna in hand within 6 seconds', async () => {
+    await g.manual(true);
+    await g.start(0, 0);
+    // Click every 0.7 s, as an impatient new player does, and see how long the opening holds them.
+    // In hand means: no scene, no card, and the first objective ("Walk to the practice ground") showing.
+    const inHand = () =>
+      g.page.evaluate(() => {
+        const d = window.__gandiva;
+        const objective = document.querySelector('.objective');
+        const shown = objective && !objective.classList.contains('hidden') && /Walk/.test(objective.textContent);
+        return !d.game.player.frozen && !d.game.hold && Boolean(shown);
+      });
+    assert(!(await inHand()), 'the player had the controls before the opening began');
+    let t = 0;
+    for (; t < 40 && !(await inHand()); t += 0.1) {
+      if (Math.round(t * 10) % 7 === 0) await g.page.evaluate(() => window.__gandiva.game.input.press('confirm'));
+      await g.step(0.1);
+    }
+    note(`Arjuna answered to the controls after ${t.toFixed(1)} s of game time`);
+    assert(await inHand(), 'the opening never handed over to the player');
+    assert(t <= 6, `the opening held a clicking player for ${t.toFixed(1)} s`);
+    await g.manual(false);
+    await g.page.evaluate(() => window.__gandiva.game.toTitle());
+    g.noProblems();
+  });
+
   await check('desktop: a fall brings counsel from the Gita, and Arise puts Arjuna back', async () => {
     await g.manual(true);
     await g.start(1, 0);
