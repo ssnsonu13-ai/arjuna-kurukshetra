@@ -38,6 +38,11 @@ export interface SaveData {
   /** True once the whole war has been fought through. */
   finished: boolean;
   records: Record<string, ChapterRecord>;
+  /**
+   * The roads the player chose where the story offers one, by the choice's id
+   * (for example `lake`), as the index of the option taken.
+   */
+  choices: Record<string, number>;
   settings: Settings;
 }
 
@@ -59,8 +64,26 @@ export function defaultSave(): SaveData {
     stage: 0,
     finished: false,
     records: {},
+    choices: {},
     settings: defaultSettings(),
   };
+}
+
+/** A choice's id: short, lower case. Anything else in a save is dropped. */
+const CHOICE_ID = /^[a-z][a-z0-9-]{0,31}$/;
+/** No story offers more than this many choices, or more than this many options in one. */
+const MAX_CHOICES = 16;
+const MAX_OPTIONS = 8;
+
+export function sanitizeChoices(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(raw)) return out;
+  for (const [id, v] of Object.entries(raw)) {
+    if (Object.keys(out).length >= MAX_CHOICES) break;
+    if (!CHOICE_ID.test(id) || typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= MAX_OPTIONS) continue;
+    out[id] = v;
+  }
+  return out;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -122,6 +145,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     stage: intIn(raw.stage, 0, 16, 0),
     finished: bool(raw.finished, false),
     records,
+    choices: sanitizeChoices(raw.choices),
     settings: sanitizeSettings(raw.settings),
   };
 }

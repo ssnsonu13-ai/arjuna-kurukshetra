@@ -8,6 +8,7 @@ import {
   eraseProgress,
   hasProgress,
   loadSave,
+  sanitizeChoices,
   sanitizeSave,
   sanitizeSettings,
   writeSave,
@@ -104,6 +105,32 @@ describe('sanitizeSave', () => {
   });
 });
 
+describe('sanitizeChoices', () => {
+  it('starts with no roads chosen, and an older save without them loads with none', () => {
+    expect(defaultSave().choices).toEqual({});
+    const old = { ...defaultSave() } as Record<string, unknown>;
+    delete old.choices;
+    expect(sanitizeSave(old).choices).toEqual({});
+  });
+
+  it('keeps well-formed choices and drops everything else', () => {
+    expect(sanitizeChoices(null)).toEqual({});
+    expect(sanitizeChoices([1, 2])).toEqual({});
+    expect(
+      sanitizeChoices({ lake: 1, ford: 0, 'Bad Id': 1, x: -1, y: 1.5, z: '1', w: 8, 'a-b': 7 }),
+    ).toEqual({ lake: 1, ford: 0, 'a-b': 7 });
+    // a hand-edited save cannot reach the object's prototype
+    const out = sanitizeChoices(JSON.parse('{"__proto__": 1, "constructor": 0}'));
+    expect(Object.keys(out)).toEqual(['constructor']);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+  });
+
+  it('keeps no more than sixteen', () => {
+    const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`c${i}`, 0]));
+    expect(Object.keys(sanitizeChoices(many))).toHaveLength(16);
+  });
+});
+
 describe('loading and writing', () => {
   it('starts fresh without storage, or when storage is empty, corrupt or forbidden', () => {
     expect(loadSave(null)).toEqual(defaultSave());
@@ -123,6 +150,7 @@ describe('loading and writing', () => {
     data.settings.sensitivity = 1.8;
     data.settings.quality = 'medium';
     data.stage = 1;
+    data.choices = { lake: 1 };
     expect(writeSave(st, data)).toBe(true);
     expect([...st.map.keys()]).toEqual([SAVE_KEY]);
     expect(loadSave(st)).toEqual(data);
@@ -191,11 +219,13 @@ describe('progress', () => {
 
   it('forgets the campaign but not the settings', () => {
     let s = completeChapter(defaultSave(), 0, 300, 0.5);
+    s.choices = { lake: 1 };
     s.settings.invertY = true;
     s.settings.sensitivity = 2.2;
     const e = eraseProgress(s);
     expect(hasProgress(e)).toBe(false);
     expect(e.records).toEqual({});
+    expect(e.choices).toEqual({});
     expect(e.settings).toEqual(s.settings);
     expect(e.settings).not.toBe(s.settings);
   });

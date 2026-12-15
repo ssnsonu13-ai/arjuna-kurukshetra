@@ -23,6 +23,7 @@ import { Mark, Standard, type MarkKind } from '../entities/Fixtures';
 import { Side, type Actor, type Hittable } from '../entities/types';
 import { disposeTree } from '../entities/util';
 import type { Unit, UnitKind } from '../entities/Units';
+import type { ChoiceDef } from '../ui/Hud';
 import type { Marker } from '../world/Markers';
 import type { MoodId } from '../world/Sky';
 import { heightAt } from '../world/terrain';
@@ -256,6 +257,64 @@ export class Story {
     }
     g.hud.setVerse(null);
     g.hold = false;
+  }
+
+  /**
+   * Ask the player which road to take, and remember the answer in the save under `id`.
+   * The world stands still while the card is up, and the mouse is let go so the roads can be
+   * clicked. In self-play the road is `game.debug.pick` when that is set, else `fallback`.
+   * Evaluates to the index of the road taken.
+   */
+  *choose(id: string, def: ChoiceDef, fallback = 0): Generator<void, number, number> {
+    const g = this.game;
+    const inp = g.input;
+    g.hold = true;
+    g.choosing = true;
+    g.touch.release();
+    inp.release();
+    this.hush();
+    let picked = -1;
+    let byMouse = false;
+    g.hud.setChoice(def, (i, mouse) => {
+      picked = i;
+      byMouse = mouse;
+      // a click or a key is a gesture: take the mouse back now, while the browser allows it
+      // (if it refuses, the mouse aims without being captured, as after any refused capture)
+      if (g.state === 'play') inp.requestLock();
+    });
+    g.audio.bell();
+    // the mouse is free from the frame the card appears (self-play leaves the pointer alone; see below)
+    if (!this.auto) {
+      inp.capture = false;
+      if (inp.locked) inp.exitLock();
+    }
+    let t = 0;
+    for (;;) {
+      t += yield;
+      if (picked >= 0) break;
+      if (this.auto) {
+        // self-play has no hand on the mouse: leave the pointer as it is, or its release would land after
+        // the choice and pause the game
+        if (t <= 0.05) continue;
+        const want = g.debug.pick;
+        picked = want >= 0 && want < def.options.length ? want : fallback;
+        break;
+      }
+      // while the card is up the mouse stays free, even after a pause and a resume
+      inp.capture = false;
+      if (inp.locked) inp.exitLock();
+    }
+    g.hud.setChoice(null);
+    // nothing pressed while choosing carries over into play
+    inp.took('confirm');
+    inp.took('act');
+    inp.slot = -1;
+    inp.capture = g.state === 'play';
+    if (!byMouse) inp.release();
+    g.choosing = false;
+    g.hold = false;
+    g.setChoice(id, picked);
+    return picked;
   }
 
   // --- story scenes -----------------------------------------------------------------

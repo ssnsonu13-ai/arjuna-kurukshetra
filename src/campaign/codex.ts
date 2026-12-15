@@ -113,6 +113,7 @@ export const CODEX: readonly CodexEntry[] = [
     body: [
       'The epic gives the events; a game needs rules. These are the game\'s own: health and tejas, the reach and cost of every astra, the roll and the stroke of the bow-stave, the practice ground in the camp, the plan of the field, and the saffron and crimson that tell the two hosts apart.',
       'Battles that the Mahabharata tells over hundreds of verses and many hours are compressed into a few minutes, and many warriors who were there are left out.',
+      'At the lake in chapter IV the game lets you refuse to stop and drive on with spent horses. In the Mahabharata Arjuna stops, makes the lake and waters them; the other road, and everything said on it, is the game\'s.',
       'The English of the verses was written for this game from the Sanskrit and follows no published translation. Verse numbers follow the common Indian printing that counts 47 verses in the first chapter.',
     ],
     sources: ['docs/SOURCES.md in the repository lists every reference'],

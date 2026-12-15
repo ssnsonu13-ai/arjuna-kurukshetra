@@ -7,6 +7,7 @@ import { HorseRenderer } from '../art/horse';
 import { BlobShadows, SoldierRenderer } from '../art/soldiers';
 import { Audio } from '../audio/Audio';
 import { Campaign } from '../campaign/Campaign';
+import { CHAPTERS } from '../campaign/chapters';
 import type { Fail } from '../campaign/Story';
 import { COUNSEL, verse } from '../campaign/verses';
 import { TEJAS_MAX, TEJAS_PER_KILL } from '../combat/astras';
@@ -130,9 +131,12 @@ export class Game {
   hudLive = false;
   /** A card is up: the world waits. */
   hold = false;
+  /** A choice card is up: the mouse is free to pick a road, and letting it go does not pause. */
+  choosing = false;
   /** What [F] would do right now. */
   prompt: Prompt | null = null;
-  readonly debug = { auto: false };
+  /** `pick`: in self-play, the road taken at a choice (-1: the one the story would take). */
+  readonly debug = { auto: false, pick: -1 };
   /**
    * The cheat is on: every chapter is open, and the pause menu offers to win the chapter in play.
    * Turned on by adding ?cheat to the address, or by typing "gandiva" on the title screen.
@@ -211,7 +215,7 @@ export class Game {
     inp.attach();
     inp.onGesture = () => this.audio.unlock();
     inp.onLockChange = (locked) => {
-      if (!locked && this.state === 'play') this.pause();
+      if (!locked && this.state === 'play' && !this.choosing) this.pause();
     };
     // A click or a tap moves a story scene on.
     this.canvas.addEventListener('pointerdown', () => {
@@ -295,6 +299,8 @@ export class Game {
     this.hud.setFade(0);
     Object.assign(this.rules, allRules());
     this.hold = false;
+    // a card left up by a stage that was abandoned (the title, a restart, the cheat) asks nothing now
+    this.choosing = false;
     this.prompt = null;
     this.rig.clearShot(0);
     this.player.reset(PLACES.campStart.x, PLACES.campStart.z, PLACES.campStart.yaw);
@@ -353,6 +359,27 @@ export class Game {
   restartStage(): void {
     this.campaign.start(this.campaign.chapter, this.campaign.stage);
     this.enterPlay();
+  }
+
+  /** Go back to an earlier checkpoint of the chapter in play (to choose a road again), keeping the chapter's tally. */
+  restartAt(stage: number): void {
+    const chapter = this.campaign.chapter;
+    this.campaign.start(chapter, stage);
+    this.checkpoint(chapter, this.campaign.stage);
+    this.enterPlay();
+  }
+
+  /** The road taken at the choice `id`, or null when it has not been put to the player. */
+  choice(id: string): number | null {
+    return this.save.choices[id] ?? null;
+  }
+
+  setChoice(id: string, index: number | null): void {
+    const next = { ...this.save.choices };
+    if (index === null) delete next[id];
+    else next[id] = index;
+    this.save.choices = next;
+    this.persist();
   }
 
   private enterPlay(): void {
@@ -421,6 +448,7 @@ export class Game {
       title: fail?.title ?? 'Arjuna has fallen',
       text: fail?.text ?? 'The arrows found him. But the charioteer has not let go of the reins.',
       verse: verse(id),
+      retreat: CHAPTERS[this.campaign.chapter]?.retreat?.(this, this.campaign.stage) ?? null,
     });
   }
 
@@ -455,7 +483,8 @@ export class Game {
     this.leavePlay();
     this.audio.gong();
     this.audio.setMood('calm');
-    this.menus.showChapterDone({ index, seconds: Math.round(s.seconds), accuracy: acc, kills: s.kills, falls: s.falls });
+    const note = CHAPTERS[index]?.doneNote?.(this) ?? null;
+    this.menus.showChapterDone({ index, seconds: Math.round(s.seconds), accuracy: acc, kills: s.kills, falls: s.falls, note });
   }
 
   showEnding(): void {
@@ -709,6 +738,10 @@ export class Game {
         this.player.god = on;
       },
       aimAt: (x: number, y: number, z: number): void => this.aimAt(x, y, z),
+      /** In self-play, take this road at the next choice (-1: the story's own). */
+      pick: (index: number): void => {
+        this.debug.pick = index;
+      },
       snapshot: (): Record<string, unknown> => {
         const p = this.player;
         return {
@@ -718,6 +751,8 @@ export class Game {
           stage: this.campaign.stage,
           stageName: this.campaign.stageName,
           hold: this.hold,
+          choosing: this.choosing,
+          choices: { ...this.save.choices },
           alive: p.alive,
           mounted: p.mounted,
           frozen: p.frozen,

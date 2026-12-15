@@ -47,6 +47,8 @@ export interface FallenInfo {
   title: string;
   text: string;
   verse: Verse;
+  /** An earlier checkpoint to go back to instead, with the words of its button. */
+  retreat?: { label: string; stage: number } | null;
 }
 
 export interface ChapterDoneInfo {
@@ -55,6 +57,8 @@ export interface ChapterDoneInfo {
   accuracy: number;
   kills: number;
   falls: number;
+  /** The road taken, against the source. */
+  note?: string | null;
 }
 
 type Parent = 'title' | 'pause';
@@ -457,6 +461,8 @@ export class Menus {
     this.verseBlock(s, info.verse);
     const nav = el('nav', 'menu', '', s);
     this.button(nav, 'Arise', () => g.restartStage(), true);
+    const back = info.retreat;
+    if (back) this.button(nav, back.label, () => g.restartAt(back.stage));
     this.button(nav, 'Leave the field', () => g.toTitle(), false, 'back');
   }
 
@@ -481,6 +487,7 @@ export class Menus {
     stat('Accuracy', `${Math.round(info.accuracy * 100)}%`);
     stat('Foes felled', String(info.kills));
     stat('Times fallen', String(info.falls));
+    if (info.note) el('p', 'done-note', info.note, s);
     const last = info.index >= CHAPTER_COUNT - 1;
     const next = CHAPTER_META[info.index + 1];
     if (next) {

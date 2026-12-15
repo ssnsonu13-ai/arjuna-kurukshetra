@@ -111,12 +111,23 @@ At most two men press Arjuna with blades at once and at most three archers aim a
 | III. The Sworn | 12 | The Oath of the Trigartas | Three waves of the sworn men |
 | | | Supratika | Bring down the elephant; the last arrow between the globes of the brow |
 | IV. Before the Sun Sets | 14 | The Vow | Drive past Drona; break the second line; break the elephants of the third; drive east |
-| | | A Lake in the Midst of War | Step down; make a lake with the Vāruṇāstra; hold off the army on foot while the horses drink |
+| | | A Lake in the Midst of War | Choose: make the lake, or press on. To make it: step down; make a lake with the Vāruṇāstra; hold off the army on foot while the horses drink |
 | | | Before the Sun Sets | Overturn the three guard chariots; one arrow at Jayadratha |
 | V. The Wheel | 17 | The Two Bowmen | Fight Karna |
 | | | The Wheel | Bring Karna down; draw the Añjalika to the full, and loose |
 
 **The clock in chapter IV.** Arjuna has sworn to kill Jayadratha before sunset. The whole chapter runs on one clock of 11 minutes, shown as the sun crossing the sky. Reaching the lake sets the clock to no worse than half the day, and leaving it to no worse than four minutes, so a slow first stage cannot make the last one impossible. Each fall earns 45 seconds more, up to three times.
+
+**The choice at the lake.** When the horses tire, Krishna asks whether to stop or press on, and the player picks one of two roads on a card (keys `1` and `2`, a click or a tap; nothing else moves until one is picked).
+
+| Road | What happens | Daylight for the last stage | The last stage |
+| --- | --- | --- | --- |
+| Make the lake (as the Mahabharata tells it) | The lake stage as before: on foot, holding off the host while the horses drink | 4:00 | Full speed; the car keeps off 35% of every blow |
+| Press on (the game's own) | The lake stage is skipped | 5:30 | 60% speed; the car keeps off only 9% of a blow, so hits land 40% harder |
+
+The roads trade a fight on foot and daylight now for a harder last fight. Which is easier for which players has not been measured with people; it is the first thing the playtest should look at.
+
+The fall bonus is added to either. A fall on the pressed-on road offers *Go back to the lake, and choose again* beside *Arise*, so a player who chose badly is never stuck. The road is saved with the game, asked again whenever chapter IV is begun, and named on the chapter's summary, with a line that says which road the epic took. The card says the same on its face: each road is labelled as the epic's or the game's.
 
 **Falling.** When Arjuna falls the game does not say that he died. It shows a verse of counsel from the Gita and the word *Arise*, and puts him back at the last checkpoint, which is the start of the current objective.
 

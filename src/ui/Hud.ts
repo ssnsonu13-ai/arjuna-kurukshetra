@@ -11,6 +11,26 @@ import { clamp, clamp01, formatClock } from '../core/math';
 import { CHAKRA_SVG, el, icon, setRich } from './dom';
 import { chapterArt, warmFaces, dress, face, SPEAKER_FACE, type PortraitId } from './paintings';
 
+/** One road offered on a choice card. */
+export interface ChoiceOption {
+  /** Two or three words: what the player does. */
+  title: string;
+  /** What it costs and what it brings. */
+  text: string;
+  /** An icon name from `dom.ts`. */
+  icon: string;
+  /** Where the road stands against the source, in one line. */
+  note: string;
+}
+
+/** A moment where the story asks the player which way to go. The world waits until one is chosen. */
+export interface ChoiceDef {
+  /** Who is asking, or where. */
+  kicker: string;
+  question: string;
+  options: readonly ChoiceOption[];
+}
+
 interface Toast {
   node: HTMLElement;
   t: number;
@@ -79,6 +99,8 @@ export class Hud {
   private readonly fadeNode: HTMLElement;
   private readonly bars: HTMLElement;
   private readonly verseCard: HTMLElement;
+  private readonly choiceCard: HTMLElement;
+  private choiceKeys: ((e: KeyboardEvent) => void) | null = null;
   private readonly titleCard: HTMLElement;
   private readonly titleArt: HTMLImageElement;
   private readonly titleWords: HTMLElement;
@@ -176,6 +198,9 @@ export class Hud {
     this.titleWords = el('div', 'cc-words', '', this.titleCard);
     this.verseCard = el('div', 'verse hidden', '', this.root);
     this.verseCard.addEventListener('click', () => this.game.input.press('confirm'));
+    this.choiceCard = el('div', 'choice hidden', '', this.root);
+    this.choiceCard.setAttribute('role', 'dialog');
+    this.choiceCard.setAttribute('aria-modal', 'true');
     this.fadeNode = el('div', 'fade', '', this.root);
   }
 
@@ -194,6 +219,7 @@ export class Hud {
     this.setSun(null);
     this.clearSay();
     this.setVerse(null);
+    this.setChoice(null);
     this.setTitle(null);
     this.setScene(false);
     for (const t of this.toasts) t.node.remove();
@@ -282,6 +308,87 @@ export class Hud {
     el('div', 'verse-rule', '', this.verseCard);
     el('div', 'verse-en', v.en, this.verseCard);
     el('div', 'verse-next', hint, this.verseCard);
+  }
+
+  /**
+   * Ask the player which way to go. `onPick` gets the index of the road taken, and whether it was
+   * taken with the mouse (a click is a gesture the mouse can be captured again on). Keys: the
+   * number of a road takes it; the arrows move between roads; Enter or Space takes the one in focus.
+   * The number keys go no further while the card is up, so they choose no astra as well.
+   */
+  setChoice(def: ChoiceDef | null, onPick?: (index: number, byMouse: boolean) => void): void {
+    if (this.choiceKeys) {
+      window.removeEventListener('keydown', this.choiceKeys, true);
+      this.choiceKeys = null;
+    }
+    this.choiceCard.classList.toggle('hidden', !def);
+    this.choiceCard.textContent = '';
+    if (!def) return;
+    const touch = this.game.input.touch;
+    let done = false;
+    // Only a game in play takes a road: under the pause menu the card hears nothing, keys or clicks.
+    const live = (): boolean => !done && this.game.state === 'play';
+    const pick = (i: number, byMouse: boolean): void => {
+      if (!live()) return;
+      done = true;
+      this.game.audio.ui('select');
+      onPick?.(i, byMouse);
+    };
+    el('div', 'choice-kicker', def.kicker, this.choiceCard);
+    const q = el('div', 'choice-q', def.question, this.choiceCard);
+    q.id = 'choice-q';
+    this.choiceCard.setAttribute('aria-labelledby', q.id);
+    const row = el('div', 'choice-roads', '', this.choiceCard);
+    const buttons: HTMLButtonElement[] = def.options.map((o, i) => {
+      const b = el('button', 'choice-road', '', row);
+      b.type = 'button';
+      b.dataset.road = String(i);
+      const head = el('span', 'road-head', '', b);
+      if (!touch) el('kbd', 'road-key', String(i + 1), head);
+      el('span', 'road-icon', '', head).innerHTML = icon(o.icon);
+      el('span', 'road-title', o.title, head);
+      el('span', 'road-text', o.text, b);
+      el('span', 'road-note', o.note, b);
+      // a click comes from the mouse when it has a pointer position; Enter and Space give none
+      b.addEventListener('click', (e) => pick(i, !touch && e.detail > 0));
+      b.addEventListener('pointerenter', () => this.game.audio.ui('move'));
+      return b;
+    });
+    el('div', 'choice-hint', touch ? 'Tap the road you will take' : 'Press 1 or 2, or click the road you will take', this.choiceCard);
+    const keys = (e: KeyboardEvent): void => {
+      if (!live()) {
+        // Under the pause menu a road may still have the focus. Enter or Space then belongs to the menu:
+        // stop the browser from also pressing that road once the menu's Enter has resumed the game.
+        const road = buttons.indexOf(document.activeElement as HTMLButtonElement) >= 0;
+        if (!done && road && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) e.preventDefault();
+        return;
+      }
+      const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      let handled = true;
+      if (n) {
+        const i = Number(n[1]) - 1;
+        if (i >= 0 && i < buttons.length && !e.repeat) pick(i, false);
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') {
+        buttons[(at <= 0 ? buttons.length : at) - 1]?.focus();
+        e.preventDefault();
+      } else if (e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'Tab') {
+        if (e.code === 'Tab' && e.shiftKey) buttons[(at <= 0 ? buttons.length : at) - 1]?.focus();
+        else buttons[(at + 1) % buttons.length]?.focus();
+        e.preventDefault();
+      } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+        // Enter takes the road that has the focus; with none (after a pause), it shows where the focus is first
+        if (at < 0) buttons[0]?.focus({ preventScroll: true });
+        else if (!e.repeat) pick(at, false);
+        e.preventDefault();
+      } else handled = false;
+      // the game's own keys never see these while the card is up
+      if (handled) e.stopPropagation();
+    };
+    this.choiceKeys = keys;
+    window.addEventListener('keydown', keys, true);
+    // the first road has the focus, so a keyboard player can see where Enter will go
+    if (!touch) buttons[0]?.focus({ preventScroll: true });
   }
 
   /**

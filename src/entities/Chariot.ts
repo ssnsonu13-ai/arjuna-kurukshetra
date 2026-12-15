@@ -79,6 +79,10 @@ export class Chariot implements Actor {
   /** -1 (right) .. 1 (left). */
   steer = 0;
   cruise = 10;
+  /** How much of their speed the horses can give when the player drives, 0..1 (spent horses give less). */
+  pace = 1;
+  /** How much harder a blow lands on the warrior than the car's speed would let it (1: as usual). */
+  exposed = 1;
   readonly playerCar: boolean;
 
   /** Arrows glance off (a boss between phases). */
@@ -318,7 +322,7 @@ export class Chariot implements Actor {
       return;
     }
     const inp = game.input;
-    if (inp.moveZ > 0.15) this.throttle = inp.sprint ? 17 : 11.5;
+    if (inp.moveZ > 0.15) this.throttle = (inp.sprint ? 17 : 11.5) * this.pace;
     else if (inp.moveZ < -0.15) this.throttle = this.speed > 1.5 ? 0 : -3.5;
     else this.throttle = 0;
     this.steer = -inp.moveX;

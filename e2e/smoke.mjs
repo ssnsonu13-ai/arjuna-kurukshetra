@@ -121,6 +121,46 @@ async function open(browser, base, { width, height, touch = false, scale = 1, qu
   return game;
 }
 
+/** Play chapter IV's lake stage, clicking through its words, until Krishna's question is on the screen. */
+async function toLakeChoice(game) {
+  await game.manual(true);
+  // Begun at the lake, the chapter skips the vow that clears the last road taken; clear it here.
+  await game.page.evaluate(() => window.__gandiva.game.setChoice('lake', null));
+  await game.start(3, 1);
+  for (let t = 0; t < 60; t += 0.2) {
+    const s = await game.snap();
+    if (s.choosing) return t;
+    await game.page.evaluate(() => {
+      const d = window.__gandiva;
+      if (d.game.hold) d.game.input.press('confirm');
+      d.step(0.2, 1, false);
+    });
+  }
+  throw new Error('Krishna never asked about the lake');
+}
+
+/** What the card at the lake shows, and whether it fits the screen. */
+function choiceCard(game) {
+  return game.page.evaluate(() => {
+    const c = document.querySelector('.choice');
+    const r = c.getBoundingClientRect();
+    return {
+      shown: !c.classList.contains('hidden'),
+      roads: [...c.querySelectorAll('.choice-road .road-title')].map((n) => n.textContent.trim()),
+      fits: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && c.scrollHeight <= c.clientHeight + 1,
+      focus: document.activeElement?.dataset?.road ?? null,
+    };
+  });
+}
+
+/** Seconds of daylight the gauge shows, read from its "m:ss to sunset". */
+function sunSeconds(game) {
+  return game.page.evaluate(() => {
+    const m = /(\d+):(\d\d)/.exec(document.querySelector('.sun-text')?.textContent ?? '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  });
+}
+
 /** Step a chapter in self-play until it ends; returns the simulated seconds it took. */
 async function playChapter(game, chapter, limit = 1500) {
   await game.auto(true);
@@ -591,6 +631,120 @@ async function desktop(browser, base) {
     g.noProblems();
   });
 
+  await check('desktop: with the card up, the pause menu keeps its keys, and leaving for the title puts the question away', async () => {
+    await toLakeChoice(g);
+    await g.page.keyboard.press('Escape');
+    await g.step(0.1);
+    await g.page.waitForFunction(() => window.__gandiva.snapshot().state === 'paused', null, { timeout: 5_000 });
+    equal(await g.heading(), 'Paused', 'pause heading');
+    // Enter presses the menu's Resume: it must not take a road from the card under the menu
+    await g.page.keyboard.press('Enter');
+    await g.step(0.1);
+    let s = await g.snap();
+    equal([s.state, s.choosing, s.choices.lake ?? null], ['play', true, null], 'after Enter on the pause menu');
+    assert((await choiceCard(g)).shown, 'the card went away without a choice');
+    await g.page.keyboard.press('Escape');
+    await g.step(0.1);
+    await g.page.waitForFunction(() => window.__gandiva.snapshot().state === 'paused', null, { timeout: 5_000 });
+    await g.click('Leave for the title');
+    s = await g.snap();
+    equal([s.state, s.choosing, s.choices.lake ?? null], ['title', false, null], 'after leaving for the title');
+    assert(!(await choiceCard(g)).shown, 'the card is still up on the title screen');
+    g.noProblems();
+  });
+
+  await check('desktop: at the lake Krishna asks, and the 2 key presses on with spent horses and the daylight kept', async () => {
+    const t = await toLakeChoice(g);
+    note(`the question came ${t.toFixed(1)} s into the stage`);
+    const card = await choiceCard(g);
+    equal(card.roads, ['Make the lake', 'Press on'], 'the two roads');
+    assert(card.fits, 'the card at the lake does not fit the screen');
+    equal(card.focus, '0', 'the road that has the keyboard first');
+    await g.shot('desktop-lake-choice');
+    await g.page.keyboard.press('Digit2');
+    await g.step(0.2);
+    let s = await g.snap();
+    equal([s.choosing, s.choices.lake], [false, 1], 'after pressing 2');
+    assert(!(await choiceCard(g)).shown, 'the card stayed up after the choice');
+    equal(await g.page.evaluate(() => window.__gandiva.game.input.slot), -1, 'astra slot after pressing 2 (the key must not also pick an astra)');
+    for (let i = 0; i < 150 && s.stage === 1; i++) {
+      await g.page.evaluate(() => {
+        const d = window.__gandiva;
+        if (d.game.hold) d.game.input.press('confirm');
+        d.step(0.2, 1, false);
+      });
+      s = await g.snap();
+    }
+    equal(s.stage, 2, 'stage after pressing on');
+    await g.step(0.5);
+    equal(await g.page.evaluate(() => window.__gandiva.game.car?.pace ?? null), 0.6, 'pace of the spent horses');
+    equal(await g.page.evaluate(() => window.__gandiva.game.car?.exposed ?? null), 1.4, 'how much harder blows land on a car with spent horses');
+    const left = await sunSeconds(g);
+    note(`the sun shows ${left} s of daylight at the start of the drive`);
+    assert(left !== null && left > 300, `pressing on should keep the lake's daylight, but the gauge shows ${left} s`);
+    g.noProblems();
+  });
+
+  await check('desktop: a fall on the pressed-on road offers the lake again, and a click there makes the lake', async () => {
+    // No blow lands while a scene is being told, so let the drive's opening play itself out first.
+    await g.auto(true);
+    let s = await g.snap();
+    for (let i = 0; i < 240 && (s.frozen || s.hold); i++) {
+      await g.step(0.5);
+      s = await g.snap();
+    }
+    await g.auto(false);
+    assert(!s.frozen && !s.hold, 'the drive never handed over to the player');
+    await g.page.evaluate(() => {
+      const d = window.__gandiva;
+      d.game.player.onStrike(50000, 0, 0, d.game, false);
+    });
+    s = await g.snap();
+    for (let i = 0; i < 10 && s.state === 'play'; i++) {
+      await g.step(1);
+      s = await g.snap();
+    }
+    equal([s.state, s.screen], ['over', 'fallen'], 'state and screen after the fall');
+    equal(await g.buttons(), ['Arise', 'Go back to the lake, and choose again', 'Leave the field'], 'fallen menu on the pressed-on road');
+    await g.click('Go back to the lake');
+    await g.step(0.2);
+    s = await g.snap();
+    equal([s.state, s.chapter, s.stage], ['play', 3, 1], 'after going back');
+    for (let t = 0; t < 60 && !s.choosing; t += 0.2) {
+      await g.page.evaluate(() => {
+        const d = window.__gandiva;
+        if (d.game.hold) d.game.input.press('confirm');
+        d.step(0.2, 1, false);
+      });
+      s = await g.snap();
+    }
+    assert(s.choosing, 'Krishna did not ask again at the lake');
+    // the click on the fallen screen took the mouse for play; the card lets it go as the game runs on
+    await g.step(0.3);
+    await g.page.locator('.choice-road[data-road="0"]').click();
+    await g.step(0.2);
+    s = await g.snap();
+    equal([s.choosing, s.choices.lake, s.stage, s.state], [false, 0, 1, 'play'], 'after clicking Make the lake');
+    await g.manual(false);
+    await g.page.evaluate(() => window.__gandiva.game.toTitle());
+    g.noProblems();
+  });
+
+  await check('desktop: chapter 4 played on the pressed-on road ends, and its summary names the road taken', async () => {
+    await g.manual(true);
+    await g.page.evaluate(() => window.__gandiva.pick(1));
+    const seconds = await playChapter(g, 3);
+    await g.page.evaluate(() => window.__gandiva.pick(-1));
+    const s = await g.snap();
+    note(`self-play finished it in ${seconds} s of game time`);
+    equal([s.state, s.screen, s.choices.lake], ['over', 'chapterDone', 1], 'state, screen and road');
+    const text = await g.page.$eval('.done-note', (n) => n.textContent);
+    assert(/pressed on/.test(text) && /Mahabharata/.test(text), `the summary's note reads: ${text}`);
+    await g.shot('desktop-chapter-4-pressed-on');
+    await g.click('Return to the title');
+    g.noProblems();
+  });
+
   await g.context.close();
 }
 
@@ -643,6 +797,21 @@ async function phone(browser, base) {
     const s = await g.snap();
     equal([s.state, s.screen], ['over', 'chapterDone'], `state and screen after ${seconds}s of play`);
     await g.shot('phone-chapter-1-done');
+    g.noProblems();
+  });
+
+  await check('phone: the card at the lake fits a phone held sideways, and a tap chooses', async () => {
+    await toLakeChoice(g);
+    const card = await choiceCard(g);
+    equal(card.roads, ['Make the lake', 'Press on'], 'the two roads');
+    assert(card.fits, 'the card at the lake does not fit the phone');
+    await g.shot('phone-lake-choice');
+    await g.page.locator('.choice-road[data-road="1"]').tap();
+    await g.step(0.2);
+    const s = await g.snap();
+    equal([s.choosing, s.choices.lake], [false, 1], 'after the tap');
+    await g.manual(false);
+    await g.page.evaluate(() => window.__gandiva.game.toTitle());
     g.noProblems();
   });
 

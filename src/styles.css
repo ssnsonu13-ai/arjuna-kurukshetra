@@ -944,6 +944,162 @@ em {
   animation: pulse 1.8s ease-in-out infinite;
 }
 
+/* A road to choose: the world waits, the mouse is free. */
+.choice {
+  z-index: 4;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(820px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));
+  max-height: calc(100vh - 20px - var(--safe-t) - var(--safe-b));
+  max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto;
+  padding: 24px 26px 18px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(233, 162, 59, 0.12), transparent 60%),
+    rgba(17, 11, 7, 0.95);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  text-shadow: none;
+  pointer-events: auto;
+  animation: verse-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.choice-kicker {
+  font: 400 13px/1.2 var(--serif);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--saffron);
+}
+.choice-q {
+  margin: 10px auto 0;
+  max-width: 34em;
+  font: 400 clamp(18px, 2.3vw, 22px) / 1.45 var(--serif);
+  color: var(--bone);
+}
+.choice-roads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.choice-road {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 48px;
+  padding: 14px 16px 12px;
+  border: 1px solid rgba(233, 162, 59, 0.35);
+  border-radius: 4px;
+  background: rgba(36, 25, 16, 0.85);
+  color: var(--bone);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.choice-road:hover,
+.choice-road:focus-visible {
+  border-color: var(--gold);
+  background: rgba(58, 39, 20, 0.92);
+  outline: none;
+}
+.choice-road:focus-visible {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.choice-road:active {
+  transform: translateY(1px);
+}
+.road-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.road-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--bone-faint);
+  border-radius: 3px;
+  font: 600 13px/1 var(--sans);
+  color: var(--bone);
+}
+.road-icon {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  color: var(--saffron);
+}
+.road-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.road-title {
+  font: 400 clamp(18px, 2.2vw, 21px) / 1.2 var(--serif);
+  color: #ffe9bf;
+}
+.road-text {
+  font: 400 15.5px/1.45 var(--serif);
+  color: var(--bone-dim);
+}
+.road-note {
+  font: italic 400 14px/1.4 var(--serif);
+  color: var(--saffron);
+}
+.choice-hint {
+  margin-top: 14px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--bone-faint);
+}
+.done-note {
+  margin: 14px auto 0;
+  max-width: 36em;
+  font: italic 400 16px/1.5 var(--serif);
+  color: var(--bone-dim);
+}
+/* a phone on its side: less air, so both roads fit on the screen */
+@media (max-height: 480px) {
+  .choice {
+    padding: 14px 16px 10px;
+  }
+  .choice-q {
+    margin-top: 6px;
+    font-size: 17px;
+  }
+  .choice-roads {
+    margin-top: 10px;
+    gap: 10px;
+  }
+  .choice-road {
+    gap: 5px;
+    padding: 10px 12px 9px;
+  }
+  .road-text {
+    font-size: 14px;
+    line-height: 1.38;
+  }
+  .road-note {
+    font-size: 13px;
+  }
+  .choice-hint {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice {
+    animation: none;
+  }
+  .choice-road {
+    transition: none;
+  }
+}
+
 /* ---------------------------------------------------------------- menus */
 
 .menus {

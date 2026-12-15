@@ -17,6 +17,13 @@ export interface StageDef {
 
 export interface ChapterDef {
   stages: readonly StageDef[];
+  /**
+   * When Arjuna falls at `stage`: an earlier checkpoint the fallen screen may offer to go back to
+   * (to choose a road again), with the words of its button. Null offers none.
+   */
+  retreat?: (game: Game, stage: number) => { label: string; stage: number } | null;
+  /** A line for the screen that closes the chapter (the road taken, against the source). */
+  doneNote?: (game: Game) => string | null;
 }
 
 /** Seconds Arjuna lies on the field before the card comes up. */

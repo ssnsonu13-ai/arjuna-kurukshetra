@@ -219,6 +219,7 @@ Each chapter is one day of the war. The tables give what the game shows, where t
 | Three arrays, one behind another, and the needle at the back | “within that lotus was another dense array called the needle” (Droṇa §87) | Three lines of ordinary troops stand for them |
 | Arjuna drives past Drona and will not fight him | Drona: “Whither dost thou proceed, O son of Pandu!” Arjuna: “Thou art my preceptor and not my foe.” (Droṇa §90) | In the game Drona cannot be hurt at all |
 | The horses tire. Arjuna makes a lake and holds off the army on foot while they drink | “he pierced the earth with a weapon and made an excellent lake from which the steeds could drink” (Droṇa §98) | The translation names no weapon. The game uses the Vāruṇāstra. |
+| Krishna asks whether to stop or press on, and the player may refuse the lake | The text has no such question: Arjuna stops and makes the lake. | The question and the second road, with everything said on it, are the game's. The card and the chapter's summary say so. |
 | A hall of arrows over the horses | He “constructed there an arrowy hall, having arrows for its beams and rafters, arrows for its pillars, and arrows for its roof” (Droṇa §98). | Told, not shown |
 | Three chariots guard Jayadratha | Krishna speaks of “those six car-warriors” who guard him (Droṇa §145). | Six great warriors become three nameless chariots |
 | Krishna darkens the sun | “I shall, therefore, resort to Yoga for shrouding the sun.” (Droṇa §145) | Nothing |

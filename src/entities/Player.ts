@@ -296,12 +296,17 @@ export class Player implements Hittable {
 
   onArrow(hit: ArrowHit, game: Game): HitResult {
     if (!this.alive || this.invulnerable || this.evading) return HitResult.None;
-    return this.hurt(hit.damage * (this.mounted ? MOUNTED_COVER : 1), game);
+    return this.hurt(hit.damage * this.cover(game), game);
   }
 
   onStrike(amount: number, _fromX: number, _fromZ: number, game: Game, _byPlayer: boolean): HitResult {
     if (!this.alive || this.invulnerable || this.evading) return HitResult.None;
-    return this.hurt(amount * (this.mounted ? MOUNTED_COVER : 1), game);
+    return this.hurt(amount * this.cover(game), game);
+  }
+
+  /** What part of a blow gets through: less on a moving car, unless its horses are spent. */
+  private cover(game: Game): number {
+    return this.mounted ? Math.min(1, MOUNTED_COVER * (game.car?.exposed ?? 1)) : 1;
   }
 
   private hurt(amount: number, game: Game): HitResult {

@@ -10,6 +10,7 @@ import { clamp, clamp01 } from '../core/math';
 import { Side } from '../entities/types';
 import type { Marker } from '../world/Markers';
 import { heightAt } from '../world/terrain';
+import type { ChoiceDef } from '../ui/Hud';
 import type { ChapterDef } from './Campaign';
 import { CAR_DRONA, CAR_JAYADRATHA, EAST, LOOK_DRONA, Prop, WEST, arrowRing, carShot, finalShot, groundDisc } from './common';
 import { CHAPTER_META } from './meta';
@@ -60,6 +61,39 @@ function dayClock(s: Story, from: number, floor: number, failTitle: string, fail
   return c;
 }
 
+/** The choice at the lake is remembered under this id: 0, the lake; 1, pressing on. */
+const LAKE = 'lake';
+const MAKE_THE_LAKE = 0;
+const PRESS_ON = 1;
+/** How much of their speed spent horses can give. */
+const SPENT_PACE = 0.6;
+/** Spent horses cannot carry him out of the arrows' way: blows on the car land this much harder. */
+const SPENT_EXPOSED = 1.4;
+
+const LAKE_CHOICE: ChoiceDef = {
+  kicker: 'Krishna asks',
+  question: 'The horses are spent, and the sun is past its height. Do we stop here, in the midst of the host, or press on?',
+  options: [
+    {
+      title: 'Make the lake',
+      icon: 'varuna',
+      text: 'Step down, make water with the Vāruṇāstra, and hold the host off on foot while the horses drink. It costs daylight; the horses come back whole.',
+      note: 'As the Mahabharata tells it. The epic names no weapon; the Vāruṇāstra is the game’s.',
+    },
+    {
+      title: 'Press on',
+      icon: 'arrow',
+      text: 'Keep the daylight and drive on as you are. The horses will carry you to the end, but at little more than half their pace, and too slowly to take you out of the arrows’ way.',
+      note: 'Not in the Mahabharata: Arjuna stopped. This road is the game’s own.',
+    },
+  ],
+};
+
+/** True when the player chose to drive on without watering the horses. */
+function pressedOn(s: Story): boolean {
+  return s.game.choice(LAKE) === PRESS_ON;
+}
+
 /** A little more daylight for one who has already fallen here. */
 function mercy(s: Story): number {
   return Math.min(3, s.game.stats.falls) * 45;
@@ -70,6 +104,8 @@ function mercy(s: Story): number {
 function* vow(s: Story): Script {
   const g = s.game;
   const p = g.player;
+  // a chapter begun again puts the question again
+  g.setChoice(LAKE, null);
 
   s.sky('dusk');
   s.music('lament');
@@ -236,7 +272,6 @@ function* vow(s: Story): Script {
   s.beginScene();
   s.shot(p.x + 7.5, 1.9, p.z + 5.5, p.x + 1.5, 1.4, p.z, 36);
   yield* s.krishna('The horses are spent, Partha. They are full of arrows, and they have had no water since dawn. They cannot go on like this.');
-  yield* s.say('Arjuna', 'Then unyoke them here, in the midst of the host. I shall keep all of them from you on foot until the horses have drunk.');
   yield* s.fadeOut(1.3);
 }
 
@@ -260,6 +295,14 @@ function* lake(s: Story): Script {
   yield* s.titleCard(META, 'A Lake in the Midst of War');
   s.shot(car.x + 8, 2.6, car.z - 5, car.x, 1.8, car.z + 3, 40);
   yield* s.fadeIn(1.4);
+  const road = yield* s.choose(LAKE, LAKE_CHOICE, MAKE_THE_LAKE);
+  if (road === PRESS_ON) {
+    yield* s.say('Arjuna', 'There is no time. Drive on, Krishna, as they are.');
+    yield* s.krishna('As you say. They will give you what they have left.');
+    yield* s.fadeOut(1.2);
+    return;
+  }
+  yield* s.say('Arjuna', 'Then unyoke them here, in the midst of the host. I shall keep all of them from you on foot until the horses have drunk.');
   yield* s.krishna('Step down, Partha. There is no water here for them: you will have to make it.');
   s.endScene(1.2);
 
@@ -384,7 +427,21 @@ function* sunset(s: Story): Script {
 
   s.music('boss');
   const car = s.mounted(176, 8, EAST);
-  const day = dayClock(s, AFTER_LAKE + mercy(s), 0, 'The sun has set', 'The sun went down on Jayadratha alive. Arjuna has sworn what he must now do.');
+  // Without the lake, the daylight the horses would have drunk is still in hand; the horses are not.
+  const spent = pressedOn(s);
+  if (spent) {
+    car.pace = SPENT_PACE;
+    car.exposed = SPENT_EXPOSED;
+  }
+  const day = dayClock(
+    s,
+    (spent ? AT_LAKE : AFTER_LAKE) + mercy(s),
+    0,
+    'The sun has set',
+    spent
+      ? 'The spent horses could not carry Arjuna through the guard in time, and the sun went down on Jayadratha alive.'
+      : 'The sun went down on Jayadratha alive. Arjuna has sworn what he must now do.',
+  );
   s.beginScene();
 
   const jay = s.chariot({
@@ -418,8 +475,13 @@ function* sunset(s: Story): Script {
   yield* s.fadeIn(1.4);
   yield* s.say('Sanjaya', 'Behind the needle, with the great bowmen of the Kurus about him, stood the king of the Sindhus, and watched the sun.');
   carShot(s, car);
-  yield* s.krishna('There, under the silver boar. The sun is low, Partha. Cut through his guard.');
+  yield* s.krishna(
+    spent
+      ? 'There, under the silver boar. The sun is past its height, Partha. Cut through his guard.'
+      : 'There, under the silver boar. The sun is low, Partha. Cut through his guard.',
+  );
   s.endScene(1.3);
+  if (spent) s.bark('Krishna', 'The horses are giving all they have left, Partha, and it is not much. Fight from where they can take you.', 6);
 
   // --- the guard
   s.rouse(men);
@@ -554,4 +616,13 @@ export const CHAPTER_4: ChapterDef = {
     { name: 'A Lake in the Midst of War', run: lake },
     { name: 'Before the Sun Sets', run: sunset },
   ],
+  // fallen on the road without water: offer the lake again
+  retreat: (game, stage) =>
+    stage === 2 && game.choice(LAKE) === PRESS_ON ? { label: 'Go back to the lake, and choose again', stage: 1 } : null,
+  doneNote: (game) => {
+    const road = game.choice(LAKE);
+    if (road === PRESS_ON) return 'Your road: you pressed on with spent horses. In the Mahabharata, Arjuna stopped in the midst of the host and made the lake.';
+    if (road === MAKE_THE_LAKE) return 'Your road: the lake, as the Mahabharata tells it.';
+    return null;
+  },
 };
