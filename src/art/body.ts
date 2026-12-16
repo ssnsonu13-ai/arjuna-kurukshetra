@@ -693,13 +693,16 @@ function troopPainted(s: Sculpted): BufferGeometry {
   return geo;
 }
 
-let troop: TroopKit | undefined;
-let troopFor = 0;
+const troops = new Map<number, TroopKit>();
 
-/** The sculpted parts of a common soldier, made once (and again if the detail level changes). */
-export function troopKit(): TroopKit {
-  const c = sculptCoarseness();
-  if (troop && troopFor === c) return troop;
+/**
+ * The sculpted parts of a common soldier, made once for each level of detail.
+ * @param coarser how many times coarser than the soldiers nearest the eye: the men further off
+ */
+export function troopKit(coarser = 1): TroopKit {
+  const c = sculptCoarseness() * coarser;
+  const made = troops.get(c);
+  if (made) return made;
   const t0 = performance.now();
   const body = bodyClay();
   const part = (clay: Sculpture, bone: number, h: number, detail?: Detail): BufferGeometry =>
@@ -715,11 +718,12 @@ export function troopKit(): TroopKit {
   const order = new Uint16Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
   eyesGeo.setIndex(new BufferAttribute(order, 1));
-  const faced = mergeGeometries([head, eyesGeo], false);
+  // further off than a few paces the eyes are a pixel: the coarser men go without the eyeballs
+  const faced = coarser > 1 ? head.clone() : mergeGeometries([head, eyesGeo], false);
   head.dispose();
   eyesGeo.dispose();
   faced.computeBoundingSphere();
-  troop = {
+  const troop: TroopKit = {
     trunk: part(trunk, T, 0.0205),
     cuirass: part(cuirassClay(), T, 0.0168, cuirassDetail),
     pelvis: part(of(P.Pelvis), P.Pelvis, 0.024, bodyDetail),
@@ -730,10 +734,10 @@ export function troopKit(): TroopKit {
     lowerArm: part(of(P.LArmL).and(handClay()), P.LArmL, 0.0155),
     head: faced,
   };
-  troopFor = c;
+  troops.set(c, troop);
   if (import.meta.env.DEV) {
     const each = Object.entries(troop).map(([k, g]) => `${k} ${(g.index?.count ?? 0) / 3}`);
-    console.log(`[sculpt] troop kit: ${(performance.now() - t0).toFixed(0)} ms; triangles: ${each.join(', ')}`);
+    console.log(`[sculpt] troop kit x${coarser}: ${(performance.now() - t0).toFixed(0)} ms; triangles: ${each.join(', ')}`);
   }
   return troop;
 }

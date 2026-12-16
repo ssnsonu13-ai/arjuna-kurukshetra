@@ -35,7 +35,7 @@ import {
   treeGeometry,
 } from '../art/props';
 import { PAINT } from '../art/rig';
-import { rankBannerGeometry, rankSoldierGeometry } from '../art/soldiers';
+import { hostSoldierGeometry, rankBannerGeometry, rankSoldierGeometry } from '../art/soldiers';
 import type { QualitySpec } from '../core/quality';
 import { Rng } from '../core/rng';
 import { FIELD, buildGround, heightAt } from './terrain';
@@ -97,6 +97,25 @@ const KAURAVA_EDGES: Edge[] = [
 const _m = new Matrix4();
 const _c = new Color();
 const _v = new Vector3();
+const _hidden = new Matrix4().makeScale(0, 0, 0);
+
+/**
+ * The paint of the standing hosts. They stand a long way off, where the haze would wash them out:
+ * they take less than half of it, so that the armies read as men and colours and not as a grey line.
+ */
+const HOST = PAINT.clone();
+HOST.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <fog_fragment>',
+    [
+      '#ifdef USE_FOG',
+      '  float hostFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
+      '  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hostFog * 0.42 );',
+      '#endif',
+    ].join('\n'),
+  );
+};
+HOST.customProgramCacheKey = () => 'host-1';
 
 export class Battlefield {
   readonly ground: Mesh;
@@ -343,13 +362,19 @@ export class Battlefield {
 
   private buildHost(scene: Scene, rng: Rng, id: 'pandava' | 'kaurava', edges: Edge[], count: number, yaw: number): void {
     const tint = FACTION_TINT[id];
-    const soldiers = new InstancedMesh(rankSoldierGeometry(tint), PAINT, count);
+    // The ranks that face the field are sculpted men; those behind them, mostly hidden, stay simple.
+    const frontCap = Math.round(count * (count < 1000 ? 0.12 : 0.22));
+    const front = new InstancedMesh(hostSoldierGeometry(tint), HOST, frontCap);
+    front.name = `host-front-${id}`;
+    front.instanceColor = new InstancedBufferAttribute(new Float32Array(frontCap * 3), 3);
+    const soldiers = new InstancedMesh(rankSoldierGeometry(tint), HOST, count);
     soldiers.name = `host-${id}`;
     soldiers.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
-    const bannerCap = Math.ceil(count / 16) + 4;
+    const bannerCap = Math.ceil(count / 9) + 4;
+    let f = 0;
     const banners = new InstancedMesh(
       rankBannerGeometry(tint.armor, id === 'pandava' ? PAL.white : PAL.goldDeep),
-      PAINT,
+      HOST,
       bannerCap,
     );
     banners.name = `host-banners-${id}`;
@@ -368,15 +393,21 @@ export class Battlefield {
           const z = e.z0 + uz * s + e.dz * depth + rng.spread(0.35);
           const y = heightAt(x, z);
           if (y < -0.6) continue;
-          const scale = rng.range(0.94, 1.08);
+          const scale = rng.range(1.14, 1.32);
           _m.makeRotationY(yaw + rng.spread(0.12));
           _m.scale(_v.set(scale, scale, scale));
           _m.setPosition(x, y, z);
-          soldiers.setMatrixAt(n, _m);
-          const shade = rng.range(0.72, 1.08);
+          const shade = rng.range(0.86, 1.22);
+          if (f < frontCap) {
+            front.setMatrixAt(f, _m);
+            front.setColorAt(f++, _c.setScalar(shade));
+            soldiers.setMatrixAt(n, _hidden);
+          } else {
+            soldiers.setMatrixAt(n, _m);
+          }
           soldiers.setColorAt(n, _c.setScalar(shade));
           n++;
-          if (row > 0 && row < 5 && b < bannerCap && rng.chance(0.06)) {
+          if (row < 6 && b < bannerCap && rng.chance(0.1)) {
             _m.makeRotationY(yaw + rng.spread(0.3));
             _m.setPosition(x + rng.spread(0.6), y, z + rng.spread(0.6));
             banners.setMatrixAt(b++, _m);
@@ -388,6 +419,11 @@ export class Battlefield {
     soldiers.instanceMatrix.needsUpdate = true;
     if (soldiers.instanceColor) soldiers.instanceColor.needsUpdate = true;
     soldiers.frustumCulled = false;
+    front.count = f;
+    front.instanceMatrix.needsUpdate = true;
+    if (front.instanceColor) front.instanceColor.needsUpdate = true;
+    front.frustumCulled = false;
+    scene.add(front);
     banners.count = b;
     banners.instanceMatrix.setUsage(DynamicDrawUsage);
     banners.instanceMatrix.needsUpdate = true;

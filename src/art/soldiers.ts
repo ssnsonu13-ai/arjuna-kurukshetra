@@ -5,6 +5,8 @@
  * buffers.
  */
 import {
+  BufferAttribute,
+  BufferGeometry as Geometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -23,7 +25,8 @@ import { buildSoldierKit, troopHelmGeometry } from './figures';
 import { ball, box, cyl, merge } from './geo';
 import { FACTION_TINT, PAL } from './palette';
 import { PAINT, TROOP } from './rig';
-import { P } from './skeleton';
+import { poseIdle } from './anim';
+import { makeMatrices, P, Pose, solveSkeleton } from './skeleton';
 
 export interface Tint {
   armor: Color;
@@ -59,6 +62,29 @@ export const GEAR = {
 } as const;
 
 const WHITE = new Color(0xffffff);
+
+/** How many times coarser than the nearest soldiers the rest are carved. */
+const FAR_COARSER = 3;
+
+interface SoldierParts {
+  trunk: Batch;
+  cuirass: Batch;
+  pelvis: Batch;
+  head: Batch;
+  helm: Batch;
+  upperArm: Batch;
+  lowerArm: Batch;
+  thigh: Batch;
+  shin: Batch;
+}
+
+/** Give a plain painted shape the `shine` and `tint` that the troop material reads. */
+function troopAttrs(geo: BufferGeometry, shine: number): BufferGeometry {
+  const n = geo.getAttribute('position').count;
+  geo.setAttribute('shine', new BufferAttribute(new Float32Array(n).fill(shine), 1));
+  geo.setAttribute('tint', new BufferAttribute(new Float32Array(n).fill(1), 1));
+  return geo;
+}
 
 /** One instanced mesh that is refilled from scratch every frame. */
 export class Batch {
@@ -106,19 +132,13 @@ const _bowRest = new Matrix4().set(0, 0, -1, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0
 const _spearLevel = new Matrix4().makeRotationX(Math.PI);
 
 export class SoldierRenderer {
-  private readonly pelvis: Batch;
-  private readonly torso: Batch;
-  private readonly head: Batch;
-  private readonly helm: Batch;
-  private readonly upperArm: Batch;
-  private readonly lowerArm: Batch;
-  private readonly thigh: Batch;
-  private readonly shin: Batch;
   private readonly sword: Batch;
   private readonly spear: Batch;
   private readonly bow: Batch;
   private readonly shield: Batch;
   private readonly all: Batch[];
+  /** The same parts carved coarser, for everyone further off. */
+  private readonly far: SoldierParts;
   /** The sculpted parts, for the soldiers nearest the eye. */
   private readonly near: {
     trunk: Batch;
@@ -168,31 +188,31 @@ export class SoldierRenderer {
       thigh: nb(fine.thigh, 2, 'soldier-thigh-near'),
       shin: nb(fine.shin, 2, 'soldier-shin-near'),
     };
-    this.pelvis = new Batch(scene, kit.pelvis, capacity, 'soldier-pelvis');
-    this.torso = new Batch(scene, kit.torso, capacity, 'soldier-torso');
-    this.head = new Batch(scene, kit.head, capacity, 'soldier-head');
-    this.helm = new Batch(scene, kit.helm, capacity, 'soldier-helm');
-    this.upperArm = new Batch(scene, kit.upperArm, capacity * 2, 'soldier-upper-arm');
-    this.lowerArm = new Batch(scene, kit.lowerArm, capacity * 2, 'soldier-lower-arm');
-    this.thigh = new Batch(scene, kit.thigh, capacity * 2, 'soldier-thigh');
-    this.shin = new Batch(scene, kit.shin, capacity * 2, 'soldier-shin');
+    // Everyone else is the same sculpted man, carved several times coarser.
+    const far = troopKit(FAR_COARSER);
+    const fb = (geometry: BufferGeometry, per: number, name: string): Batch =>
+      new Batch(scene, geometry, capacity * per, name, TROOP);
+    this.far = {
+      trunk: fb(far.trunk, 1, 'soldier-trunk'),
+      cuirass: fb(far.cuirass, 1, 'soldier-cuirass'),
+      pelvis: fb(far.pelvis, 1, 'soldier-pelvis'),
+      head: fb(far.head, 1, 'soldier-head'),
+      helm: fb(troopAttrs(kit.helm, 0.55), 1, 'soldier-helm'),
+      upperArm: fb(far.upperArm, 2, 'soldier-upper-arm'),
+      lowerArm: fb(far.lowerArm, 2, 'soldier-lower-arm'),
+      thigh: fb(far.thigh, 2, 'soldier-thigh'),
+      shin: fb(far.shin, 2, 'soldier-shin'),
+    };
     this.sword = new Batch(scene, kit.sword, capacity, 'soldier-sword');
     this.spear = new Batch(scene, kit.spear, capacity, 'soldier-spear');
     this.bow = new Batch(scene, kit.bow, capacity, 'soldier-bow');
     this.shield = new Batch(scene, kit.shield, capacity, 'soldier-shield');
     this.all = [
-      this.pelvis,
-      this.torso,
-      this.head,
-      this.helm,
-      this.upperArm,
-      this.lowerArm,
-      this.thigh,
-      this.shin,
       this.sword,
       this.spear,
       this.bow,
       this.shield,
+      ...Object.values(this.far),
       ...Object.values(this.near),
     ];
   }
@@ -243,18 +263,20 @@ export class SoldierRenderer {
       n.shin.push(m[P.ShinL]!, skin);
       n.shin.push(m[P.ShinR]!, skin);
     } else {
-      this.pelvis.push(m[P.Pelvis]!, tint.cloth);
-      this.torso.push(m[P.Torso]!, tint.armor);
-      this.head.push(m[P.Head]!, skin);
-      if (gear & GEAR.Helm) this.helm.push(m[P.Head]!, tint.crest);
-      this.upperArm.push(m[P.UArmL]!, skin);
-      this.upperArm.push(m[P.UArmR]!, skin);
-      this.lowerArm.push(m[P.LArmL]!, skin);
-      this.lowerArm.push(m[P.LArmR]!, skin);
-      this.thigh.push(m[P.ThighL]!, tint.cloth);
-      this.thigh.push(m[P.ThighR]!, tint.cloth);
-      this.shin.push(m[P.ShinL]!, skin);
-      this.shin.push(m[P.ShinR]!, skin);
+      const n = this.far;
+      n.pelvis.push(m[P.Pelvis]!, tint.cloth);
+      n.trunk.push(m[P.Torso]!, skin);
+      n.cuirass.push(m[P.Torso]!, tint.armor);
+      n.head.push(m[P.Head]!, skin);
+      if (gear & GEAR.Helm) n.helm.push(m[P.Head]!, tint.crest);
+      n.upperArm.push(m[P.UArmL]!, skin);
+      n.upperArm.push(m[P.UArmR]!, skin);
+      n.lowerArm.push(m[P.LArmL]!, skin);
+      n.lowerArm.push(m[P.LArmR]!, skin);
+      n.thigh.push(m[P.ThighL]!, tint.cloth);
+      n.thigh.push(m[P.ThighR]!, tint.cloth);
+      n.shin.push(m[P.ShinL]!, skin);
+      n.shin.push(m[P.ShinR]!, skin);
     }
     if (gear & GEAR.Sword) this.sword.push(m[P.HandR]!, WHITE);
     if (gear & GEAR.Spear) {
@@ -396,12 +418,65 @@ export function rankSoldierGeometry(tint: { armor: number; cloth: number; crest:
   ]);
 }
 
+/**
+ * A spearman at attention for the front ranks of the standing hosts: the sculpted soldier, carved
+ * coarse, posed once and baked into one painted shape in his host's colours.
+ */
+export function hostSoldierGeometry(tint: { armor: number; cloth: number; crest: number }, coarser = 5): BufferGeometry {
+  // the same carving on every device: carved any coarser, the forearms are lost
+  const kit = troopKit(coarser / sculptCoarseness());
+  const simple = buildSoldierKit();
+  const pose = new Pose();
+  poseIdle(pose, 0.4, 'spear');
+  const m = makeMatrices();
+  solveSkeleton(pose, 0, 0, 0, 0, 1, m);
+  const armor = new Color(tint.armor);
+  const cloth = new Color(tint.cloth);
+  const crest = new Color(tint.crest);
+  const skin = new Color(PAL.skinB);
+  const parts: BufferGeometry[] = [];
+  const put = (src: BufferGeometry, at: Matrix4, c: Color): void => {
+    const g = (src.index ? src.toNonIndexed() : src.clone()).applyMatrix4(at);
+    const col = g.getAttribute('color');
+    const t = g.getAttribute('tint');
+    for (let i = 0; i < col.count; i++) {
+      const k = t ? t.getX(i) : 1;
+      col.setXYZ(i, col.getX(i) * (1 + (c.r - 1) * k), col.getY(i) * (1 + (c.g - 1) * k), col.getZ(i) * (1 + (c.b - 1) * k));
+    }
+    const out = new Geometry();
+    out.setAttribute('position', g.getAttribute('position'));
+    out.setAttribute('normal', g.getAttribute('normal'));
+    out.setAttribute('color', col);
+    parts.push(out);
+  };
+  put(kit.pelvis, m[P.Pelvis]!, cloth);
+  put(kit.trunk, m[P.Torso]!, skin);
+  put(kit.cuirass, m[P.Torso]!, armor);
+  put(kit.head, m[P.Head]!, skin);
+  put(simple.helm, m[P.Head]!, crest);
+  put(kit.upperArm, m[P.UArmL]!, skin);
+  put(kit.upperArm, m[P.UArmR]!, skin);
+  put(kit.lowerArm, m[P.LArmL]!, skin);
+  put(kit.lowerArm, m[P.LArmR]!, skin);
+  put(kit.thigh, m[P.ThighL]!, cloth);
+  put(kit.thigh, m[P.ThighR]!, cloth);
+  put(kit.shin, m[P.ShinL]!, skin);
+  put(kit.shin, m[P.ShinR]!, skin);
+  const e = m[P.HandR]!.elements;
+  put(simple.spear, new Matrix4().makeTranslation(e[12]!, e[13]!, e[14]!), WHITE);
+  put(simple.shield, new Matrix4().multiplyMatrices(m[P.Torso]!, _shield), armor);
+  const geo = merge(parts);
+  for (const g of parts) g.dispose();
+  return geo;
+}
+
 /** A tall standard for the standing hosts: pole and a plain flag in the host's colour. */
 export function rankBannerGeometry(color: number, accent: number): BufferGeometry {
   return merge([
-    box(0.07, 5.2, 0.07, PAL.woodDark, { t: [0, 2.6, 0] }),
-    box(0.04, 1.3, 1.0, color, { t: [0, 4.4, -0.55] }),
-    box(0.045, 0.16, 1.0, accent, { t: [0, 3.82, -0.55] }),
-    ball(0.11, PAL.gold, { t: [0, 5.26, 0] }, 0),
+    box(0.09, 7.4, 0.09, PAL.woodDark, { t: [0, 3.7, 0] }),
+    box(0.05, 2.1, 1.7, color, { t: [0, 6.1, -0.92] }),
+    box(0.056, 0.26, 1.7, accent, { t: [0, 5.18, -0.92] }),
+    box(0.056, 0.2, 1.7, accent, { t: [0, 7.05, -0.92] }),
+    ball(0.16, PAL.gold, { t: [0, 7.5, 0] }, 0),
   ]);
 }
