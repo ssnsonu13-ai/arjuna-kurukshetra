@@ -93,7 +93,10 @@ async function open(browser, base, { width, height, touch = false, scale = 1, qu
   const url = query ? `${base}?${query}` : base;
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.__gandiva), null, { timeout: 60_000 });
-  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15_000 });
+  // A second copy of the game opened while the first still runs shares the machine with it: on a small test
+  // machine drawing in software that has taken fifteen seconds. This wait is for the game to be there, not a
+  // measure of how fast it starts.
+  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 60_000 });
   const game = {
     context,
     page,
@@ -621,7 +624,7 @@ async function desktop(browser, base) {
   await check('desktop: progress survives a reload', async () => {
     await g.page.reload({ waitUntil: 'load' });
     await g.page.waitForFunction(() => Boolean(window.__gandiva), null, { timeout: 60_000 });
-    await g.page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15_000 });
+    await g.page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 60_000 });
     const s = await g.snap();
     equal([s.unlocked, s.finished], [4, true], 'unlocked and finished');
     const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('gandiva.save.v1')));
