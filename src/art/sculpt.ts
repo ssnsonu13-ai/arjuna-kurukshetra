@@ -218,6 +218,19 @@ export class Sculpture {
   }
 
   /** Turn the clay into a mesh on a grid of step `h` metres. */
+  /** A new sculpture of only the clay that `keep` accepts (one bone's, say), in the same rest pose. */
+  only(keep: (bone: number, region: number) => boolean): Sculpture {
+    const s = new Sculpture(this.rest);
+    for (const c of this.clay) if (keep(c.bone, c.region)) s.clay.push(c);
+    return s;
+  }
+
+  /** Add all the clay of another sculpture made in the same rest pose. */
+  and(other: Sculpture): this {
+    for (const c of other.clay) this.clay.push(c);
+    return this;
+  }
+
   carve(h: number, detail?: Detail): Sculpted {
     return carve(this.clay, h, detail);
   }

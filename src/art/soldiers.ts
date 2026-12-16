@@ -15,12 +15,14 @@ import {
   MeshBasicMaterial,
   Vector3,
   type BufferGeometry,
+  type Material,
   type Scene,
 } from 'three';
-import { buildSoldierKit } from './figures';
+import { sculptCoarseness, troopKit } from './body';
+import { buildSoldierKit, troopHelmGeometry } from './figures';
 import { ball, box, cyl, merge } from './geo';
 import { FACTION_TINT, PAL } from './palette';
-import { PAINT } from './rig';
+import { PAINT, TROOP } from './rig';
 import { P } from './skeleton';
 
 export interface Tint {
@@ -65,8 +67,8 @@ export class Batch {
   private readonly col: Float32Array;
   n = 0;
 
-  constructor(scene: Scene, geometry: BufferGeometry, readonly capacity: number, name: string) {
-    this.mesh = new InstancedMesh(geometry, PAINT, capacity);
+  constructor(scene: Scene, geometry: BufferGeometry, readonly capacity: number, name: string, material: Material = PAINT) {
+    this.mesh = new InstancedMesh(geometry, material, capacity);
     this.mesh.name = name;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -117,9 +119,55 @@ export class SoldierRenderer {
   private readonly bow: Batch;
   private readonly shield: Batch;
   private readonly all: Batch[];
+  /** The sculpted parts, for the soldiers nearest the eye. */
+  private readonly near: {
+    trunk: Batch;
+    cuirass: Batch;
+    pelvis: Batch;
+    head: Batch;
+    helm: Batch;
+    upperArm: Batch;
+    lowerArm: Batch;
+    thigh: Batch;
+    shin: Batch;
+  };
+  private readonly nearCap: number;
+  /** The furthest a sculpted soldier is ever drawn, squared. */
+  private readonly nearR2: number;
+  /** Within this, squared, a soldier is drawn sculpted: set each frame from the one before. */
+  private reach2: number;
+  /** How far from the eye, squared, each soldier in view within `nearR2` stood this frame. */
+  private readonly seen: Float32Array;
+  private seenN = 0;
+  private nearN = 0;
+  private eyeX = 0;
+  private eyeZ = 0;
+  private lookX = 0;
+  private lookZ = 0;
 
   constructor(scene: Scene, capacity: number) {
     const kit = buildSoldierKit();
+    // Sculpted soldiers cost some twenty times the triangles of the simple ones: only the few
+    // nearest in front of the eye are drawn so, and fewer where the sculpting itself is coarser.
+    const coarse = sculptCoarseness() > 1;
+    this.nearCap = Math.min(capacity, coarse ? 6 : 16);
+    this.nearR2 = (coarse ? 24 : 34) ** 2;
+    this.reach2 = this.nearR2;
+    this.seen = new Float32Array(capacity);
+    const fine = troopKit();
+    const nb = (geometry: BufferGeometry, per: number, name: string): Batch =>
+      new Batch(scene, geometry, this.nearCap * per, name, TROOP);
+    this.near = {
+      trunk: nb(fine.trunk, 1, 'soldier-trunk-near'),
+      cuirass: nb(fine.cuirass, 1, 'soldier-cuirass-near'),
+      pelvis: nb(fine.pelvis, 1, 'soldier-pelvis-near'),
+      head: nb(fine.head, 1, 'soldier-head-near'),
+      helm: nb(troopHelmGeometry(), 1, 'soldier-helm-near'),
+      upperArm: nb(fine.upperArm, 2, 'soldier-upper-arm-near'),
+      lowerArm: nb(fine.lowerArm, 2, 'soldier-lower-arm-near'),
+      thigh: nb(fine.thigh, 2, 'soldier-thigh-near'),
+      shin: nb(fine.shin, 2, 'soldier-shin-near'),
+    };
     this.pelvis = new Batch(scene, kit.pelvis, capacity, 'soldier-pelvis');
     this.torso = new Batch(scene, kit.torso, capacity, 'soldier-torso');
     this.head = new Batch(scene, kit.head, capacity, 'soldier-head');
@@ -145,11 +193,23 @@ export class SoldierRenderer {
       this.spear,
       this.bow,
       this.shield,
+      ...Object.values(this.near),
     ];
   }
 
-  begin(): void {
+  /**
+   * @param eyeX where the camera stands: the soldiers nearest it are drawn sculpted
+   * @param lookX the way it looks, over the ground: those behind it are not
+   */
+  begin(eyeX = 0, eyeZ = 0, lookX = 0, lookZ = 0): void {
     for (const b of this.all) b.n = 0;
+    this.nearN = 0;
+    this.seenN = 0;
+    this.eyeX = eyeX;
+    this.eyeZ = eyeZ;
+    const len = Math.hypot(lookX, lookZ);
+    this.lookX = len > 1e-6 ? lookX / len : 0;
+    this.lookZ = len > 1e-6 ? lookZ / len : 0;
   }
 
   /**
@@ -159,18 +219,43 @@ export class SoldierRenderer {
    * @param yaw facing, used to stand a carried spear upright
    */
   add(m: Matrix4[], tint: Tint, skin: Color, gear: number, yaw: number, scale: number): void {
-    this.pelvis.push(m[P.Pelvis]!, tint.cloth);
-    this.torso.push(m[P.Torso]!, tint.armor);
-    this.head.push(m[P.Head]!, skin);
-    if (gear & GEAR.Helm) this.helm.push(m[P.Head]!, tint.crest);
-    this.upperArm.push(m[P.UArmL]!, skin);
-    this.upperArm.push(m[P.UArmR]!, skin);
-    this.lowerArm.push(m[P.LArmL]!, skin);
-    this.lowerArm.push(m[P.LArmR]!, skin);
-    this.thigh.push(m[P.ThighL]!, tint.cloth);
-    this.thigh.push(m[P.ThighR]!, tint.cloth);
-    this.shin.push(m[P.ShinL]!, skin);
-    this.shin.push(m[P.ShinR]!, skin);
+    const at = m[P.Pelvis]!.elements;
+    const dx = at[12]! - this.eyeX;
+    const dz = at[14]! - this.eyeZ;
+    const d2 = dx * dx + dz * dz;
+    // a man more than a couple of paces behind the eye is out of the picture
+    const inView = d2 < this.nearR2 && dx * this.lookX + dz * this.lookZ > -2;
+    if (inView && this.seenN < this.seen.length) this.seen[this.seenN++] = d2;
+    if (inView && this.nearN < this.nearCap && d2 <= this.reach2) {
+      this.nearN++;
+      const n = this.near;
+      n.pelvis.push(m[P.Pelvis]!, tint.cloth);
+      n.trunk.push(m[P.Torso]!, skin);
+      n.cuirass.push(m[P.Torso]!, tint.armor);
+      n.head.push(m[P.Head]!, skin);
+      if (gear & GEAR.Helm) n.helm.push(m[P.Head]!, tint.crest);
+      n.upperArm.push(m[P.UArmL]!, skin);
+      n.upperArm.push(m[P.UArmR]!, skin);
+      n.lowerArm.push(m[P.LArmL]!, skin);
+      n.lowerArm.push(m[P.LArmR]!, skin);
+      n.thigh.push(m[P.ThighL]!, tint.cloth);
+      n.thigh.push(m[P.ThighR]!, tint.cloth);
+      n.shin.push(m[P.ShinL]!, skin);
+      n.shin.push(m[P.ShinR]!, skin);
+    } else {
+      this.pelvis.push(m[P.Pelvis]!, tint.cloth);
+      this.torso.push(m[P.Torso]!, tint.armor);
+      this.head.push(m[P.Head]!, skin);
+      if (gear & GEAR.Helm) this.helm.push(m[P.Head]!, tint.crest);
+      this.upperArm.push(m[P.UArmL]!, skin);
+      this.upperArm.push(m[P.UArmR]!, skin);
+      this.lowerArm.push(m[P.LArmL]!, skin);
+      this.lowerArm.push(m[P.LArmR]!, skin);
+      this.thigh.push(m[P.ThighL]!, tint.cloth);
+      this.thigh.push(m[P.ThighR]!, tint.cloth);
+      this.shin.push(m[P.ShinL]!, skin);
+      this.shin.push(m[P.ShinR]!, skin);
+    }
     if (gear & GEAR.Sword) this.sword.push(m[P.HandR]!, WHITE);
     if (gear & GEAR.Spear) {
       if (gear & GEAR.Levelled) {
@@ -199,6 +284,14 @@ export class SoldierRenderer {
 
   end(): void {
     for (const b of this.all) b.flush();
+    // The next frame sculpts those within the distance of the furthest that there is room for:
+    // the soldiers come in no order, so without this the room would go to whoever came first.
+    if (this.seenN > this.nearCap) {
+      const d = this.seen.subarray(0, this.seenN).sort();
+      this.reach2 = d[this.nearCap - 1]!;
+    } else {
+      this.reach2 = this.nearR2;
+    }
   }
 }
 

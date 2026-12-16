@@ -614,3 +614,126 @@ function toPart(s: Sculpted, bone: number): Sculpted {
   }
   return s;
 }
+
+// ---------------------------------------------------------------------------
+// The rank and file. A soldier near the eye is drawn from the same clay as a
+// hero, but each part is carved on its own, closed, in the frame of its bone,
+// so that hundreds can be drawn by instancing. The colour of a part comes from
+// the instance (cloth, armour, skin); `tint` says where on the part that
+// colour applies, so that hair and eyes keep their own.
+// ---------------------------------------------------------------------------
+
+export interface TroopKit {
+  /** Shoulders and neck, in the skin's colour, under the cuirass. */
+  trunk: BufferGeometry;
+  cuirass: BufferGeometry;
+  pelvis: BufferGeometry;
+  thigh: BufferGeometry;
+  shin: BufferGeometry;
+  upperArm: BufferGeometry;
+  lowerArm: BufferGeometry;
+  head: BufferGeometry;
+}
+
+function troopPainted(s: Sculpted): BufferGeometry {
+  const color = new Float32Array(s.count * 3);
+  const tint = new Float32Array(s.count);
+  const shine = new Float32Array(s.count);
+  for (let v = 0; v < s.count; v++) {
+    const region = s.region[v]!;
+    let r = 1;
+    let g = 1;
+    let b = 1;
+    let t = 1;
+    let sh = SHINE[region] ?? 0;
+    switch (region) {
+      case REGION.Sash:
+      case REGION.Trim:
+        r = g = b = 0.6;
+        sh = region === REGION.Trim ? 0.45 : sh;
+        break;
+      case REGION.Armor:
+        sh = 0.5;
+        break;
+      case REGION.Hair:
+      case REGION.Dark:
+      case REGION.Beard:
+      case REGION.Iris:
+        r = 0.105;
+        g = 0.082;
+        b = 0.074;
+        t = 0;
+        break;
+      case REGION.Eye:
+        r = 0.95;
+        g = 0.93;
+        b = 0.89;
+        t = 0;
+        break;
+      case REGION.Lips:
+        g = 0.72;
+        b = 0.7;
+        break;
+    }
+    const k = Math.max(0.72, Math.min(1.14, 1 - s.relief[v]! * 46));
+    color[v * 3] = r * k;
+    color[v * 3 + 1] = g * k;
+    color[v * 3 + 2] = b * k;
+    tint[v] = t;
+    shine[v] = sh;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(s.position, 3));
+  geo.setAttribute('normal', new BufferAttribute(s.normal, 3));
+  geo.setAttribute('color', new BufferAttribute(color, 3));
+  geo.setAttribute('shine', new BufferAttribute(shine, 1));
+  geo.setAttribute('tint', new BufferAttribute(tint, 1));
+  geo.setIndex(new BufferAttribute(s.count > 65535 ? s.index : new Uint16Array(s.index), 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+let troop: TroopKit | undefined;
+let troopFor = 0;
+
+/** The sculpted parts of a common soldier, made once (and again if the detail level changes). */
+export function troopKit(): TroopKit {
+  const c = sculptCoarseness();
+  if (troop && troopFor === c) return troop;
+  const t0 = performance.now();
+  const body = bodyClay();
+  const part = (clay: Sculpture, bone: number, h: number, detail?: Detail): BufferGeometry =>
+    troopPainted(toPart(clay.carve(h * c, detail), bone));
+  const of = (bone: number): Sculpture => body.only((b) => b === bone);
+  const T = P.Torso;
+  // only the top of the trunk shows, at the neck and the arms of the cuirass
+  const trunk = of(T).cutBox(T, [0, 0.1, 0], [0.3, 0.2, 0.3], 0, 0.01);
+  const head = part(headClay({ beard: false, long: false, knot: false }), P.Head, 0.0128, headDetail);
+  const eyesGeo = eyeGeometry().clone();
+  const n = eyesGeo.getAttribute('position').count;
+  eyesGeo.setAttribute('tint', new BufferAttribute(new Float32Array(n), 1));
+  const order = new Uint16Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  eyesGeo.setIndex(new BufferAttribute(order, 1));
+  const faced = mergeGeometries([head, eyesGeo], false);
+  head.dispose();
+  eyesGeo.dispose();
+  faced.computeBoundingSphere();
+  troop = {
+    trunk: part(trunk, T, 0.0205),
+    cuirass: part(cuirassClay(), T, 0.0168, cuirassDetail),
+    pelvis: part(of(P.Pelvis), P.Pelvis, 0.024, bodyDetail),
+    thigh: part(of(P.ThighL), P.ThighL, 0.024, bodyDetail),
+    // a soldier's dhoti is kilted to the knee: his shins are bare
+    shin: part(body.only((b, region) => b === P.ShinL && region !== REGION.Dhoti), P.ShinL, 0.019),
+    upperArm: part(of(P.UArmL), P.UArmL, 0.021),
+    lowerArm: part(of(P.LArmL).and(handClay()), P.LArmL, 0.0155),
+    head: faced,
+  };
+  troopFor = c;
+  if (import.meta.env.DEV) {
+    const each = Object.entries(troop).map(([k, g]) => `${k} ${(g.index?.count ?? 0) / 3}`);
+    console.log(`[sculpt] troop kit: ${(performance.now() - t0).toFixed(0)} ms; triangles: ${each.join(', ')}`);
+  }
+  return troop;
+}

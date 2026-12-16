@@ -669,7 +669,8 @@ export class Game {
 
   /** Draw the frame. */
   draw(): void {
-    this.soldiers.begin();
+    const eye = this.camera.matrixWorld.elements;
+    this.soldiers.begin(eye[12]!, eye[14]!, -eye[8]!, -eye[10]!);
     this.horses.begin(this.camera.position.x, this.camera.position.z);
     this.blobs.begin();
     this.units.render(this);

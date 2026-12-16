@@ -1,11 +1,12 @@
 /**
  * Cast sheet: the named figures in a row, their standards, or one figure alone,
  * for the pictures in the docs and on the home page. Development only: open the
- * dev server with `?cast` for the figures, `?cast=banners` for the standards and
- * `?cast=portrait&who=Karna` for one of them alone.
+ * dev server with `?cast` for the figures, `?cast=banners` for the standards,
+ * `?cast=portrait&who=Karna` for one of them alone and `?cast=troops` for the
+ * common soldiers of the three hosts as they are drawn near the eye.
  */
 import { PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { poseIdle } from '../art/anim';
+import { poseAimBow, poseGuard, poseIdle, poseRun, poseSlash } from '../art/anim';
 import { EMBLEM_HEIGHT, EMBLEM_WIDTH, drawEmblem, type EmblemId } from '../art/emblems';
 import {
   LOOK_ARJUNA,
@@ -19,6 +20,8 @@ import {
   type Look,
 } from '../art/figures';
 import { Bow, HeroRig, solveArcher } from '../art/rig';
+import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
+import { GEAR, SKINS, SoldierRenderer, TINTS } from '../art/soldiers';
 import { GANDIVA, VIJAYA, WARBOW, type BowStyle } from '../art/weapons';
 import { LOOK_DRONA } from '../campaign/common';
 import { resolveQuality } from '../core/quality';
@@ -255,8 +258,67 @@ function portrait(params: URLSearchParams): void {
   };
 }
 
+/**
+ * The common soldiers, drawn by the game's own renderer: a row seen from `turn`
+ * degrees round from their front, `far=1` for the simple figures of the distance.
+ */
+function troops(params: URLSearchParams): void {
+  const turn = ((Number(params.get('turn') ?? 25) || 0) * Math.PI) / 180;
+  const far = params.get('far') === '1';
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const renderer = new WebGLRenderer({ canvas, antialias: true });
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(20, 1, 0.1, 2400);
+  const sky = new Sky(scene, true, 2048);
+  sky.setMood(params.get('mood') === 'dusk' ? 'dusk' : 'morning');
+  const field = new Battlefield(scene, resolveQuality('high', { coarsePointer: false, cores: 8, memory: 8 }));
+  const soldiers = new SoldierRenderer(scene, 40);
+  const x = -200;
+  const mats = makeMatrices();
+  const pose = new Pose();
+  const row: readonly { tint: keyof typeof TINTS; gear: number; set: (p: Pose) => void }[] = [
+    { tint: 'pandava', gear: GEAR.Helm | GEAR.Sword | GEAR.Shield, set: (p) => poseGuard(p, 0.4, 'sword') },
+    { tint: 'pandava', gear: GEAR.Helm | GEAR.Spear, set: (p) => poseIdle(p, 0.2, 'spear') },
+    { tint: 'kaurava', gear: GEAR.Helm | GEAR.Sword | GEAR.Shield, set: (p) => poseSlash(p, 0.45) },
+    { tint: 'kaurava', gear: GEAR.Helm | GEAR.Bow | GEAR.Aiming, set: (p) => poseAimBow(p, 0.8, 0.1) },
+    { tint: 'kaurava', gear: GEAR.Spear, set: (p) => poseRun(p, 1.1, 1, 'spear') },
+    { tint: 'trigarta', gear: GEAR.Helm | GEAR.Sword | GEAR.Shield, set: (p) => poseRun(p, 2.6, 1, 'sword') },
+    { tint: 'trigarta', gear: GEAR.Helm | GEAR.Spear | GEAR.Shield, set: (p) => poseGuard(p, 1.3, 'spear') },
+  ];
+  const gap = 1.15;
+  const z0 = ((row.length - 1) * gap) / 2;
+  const draw = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const ground = heightAt(x, 0);
+    const d = 11.2;
+    camera.position.set(x + Math.cos(turn) * d, ground + 1.2, Math.sin(turn) * d);
+    camera.lookAt(x, ground + 0.92, 0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    sky.follow(x, ground, 0);
+    field.update(0);
+    soldiers.begin(far ? 1e6 : camera.position.x, far ? 1e6 : camera.position.z, -Math.cos(turn), -Math.sin(turn));
+    row.forEach((r, i) => {
+      const z = z0 - i * gap;
+      pose.reset();
+      r.set(pose);
+      solveSkeleton(pose, x, heightAt(x, z), z, Math.PI / 2, 1, mats);
+      soldiers.add(mats, TINTS[r.tint], SKINS[i % SKINS.length]!, r.gear, Math.PI / 2, 1);
+    });
+    soldiers.end();
+    renderer.render(scene, camera);
+  };
+  window.addEventListener('resize', draw);
+  draw();
+}
+
 const params = new URLSearchParams(location.search);
 if (params.get('cast') === 'banners') banners();
+else if (params.get('cast') === 'troops') troops(params);
 else if (params.get('cast') === 'portrait') portrait(params);
 else figures();
 window.__castReady = true;

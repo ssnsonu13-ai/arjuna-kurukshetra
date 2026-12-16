@@ -589,6 +589,26 @@ export interface SoldierKit {
   shield: BufferGeometry;
 }
 
+/**
+ * The helmet of a common soldier near the eye: the heroes' own, in white, to be tinted with his
+ * host's crest colour. It carries the `shine` and `tint` that the troop material reads.
+ */
+export function troopHelmGeometry(): BufferGeometry {
+  const W = 0xffffff;
+  const rim = 0x9a9a9a;
+  const parts: BufferGeometry[] = [
+    crown(HELM, W),
+    torus(0.111, 0.006, rim, { t: [0, 0.172, -0.02], r: [Math.PI / 2, 0, 0], s: [0.9, 1.09, 1] }, 5, 18),
+    ballF(0.05, W, { t: [0, 0.1, -0.112], s: [1.5, 1.3, 0.2] }),
+  ];
+  for (const x of [1, -1]) parts.push(ballF(0.045, W, { t: [0.088 * x, 0.118, -0.006], s: [0.18, 1.2, 0.9] }));
+  const geo = merge(parts);
+  const n = geo.getAttribute('position').count;
+  geo.setAttribute('shine', new BufferAttribute(new Float32Array(n).fill(0.55), 1));
+  geo.setAttribute('tint', new BufferAttribute(new Float32Array(n).fill(1), 1));
+  return geo;
+}
+
 export function buildSoldierKit(): SoldierKit {
   const W = 0xffffff;
   const pelvis = merge([

@@ -37,7 +37,9 @@ export const PAINT = new MeshLambertMaterial({ vertexColors: true });
  * a hero stands clear of the ground behind him.
  */
 export const HERO = new MeshPhongMaterial({ vertexColors: true, shininess: 36, specular: 0xfff1cf });
-HERO.onBeforeCompile = (shader) => {
+type Shader = Parameters<MeshPhongMaterial['onBeforeCompile']>[0];
+
+function heroLight(shader: Shader): void {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
@@ -52,8 +54,32 @@ HERO.onBeforeCompile = (shader) => {
         '#include <opaque_fragment>',
       ].join('\n'),
     );
-};
+}
+HERO.onBeforeCompile = heroLight;
 HERO.customProgramCacheKey = () => 'hero-1';
+
+/**
+ * The material of the common soldiers near the eye: the heroes' light, on instanced parts. A part
+ * takes its colour from its instance (a host's cloth, its armour, a man's skin) only as far as its
+ * `tint` says, so that his hair and his eyes keep their own.
+ */
+export const TROOP = new MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0xfff1cf });
+TROOP.onBeforeCompile = (shader) => {
+  heroLight(shader);
+  shader.vertexShader = shader.vertexShader
+    .replace('attribute float shine;', 'attribute float shine;\nattribute float tint;')
+    .replace(
+      '#include <color_vertex>',
+      [
+        'vColor = vec4( 1.0 );',
+        'vColor.rgb *= color;',
+        '#ifdef USE_INSTANCING_COLOR',
+        'vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, tint );',
+        '#endif',
+      ].join('\n'),
+    );
+};
+TROOP.customProgramCacheKey = () => 'troop-1';
 const STRING_MAT = new MeshBasicMaterial({ color: 0xf4ecd8 });
 
 interface Attachment {
