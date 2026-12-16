@@ -92,11 +92,11 @@ async function open(browser, base, { width, height, touch = false, scale = 1, qu
   });
   const url = query ? `${base}?${query}` : base;
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.__gandiva), null, { timeout: 60_000 });
+  await page.waitForFunction(() => Boolean(window.__gandiva), null, { timeout: 120_000 });
   // A second copy of the game opened while the first still runs shares the machine with it: on a small test
   // machine drawing in software that has taken fifteen seconds. This wait is for the game to be there, not a
   // measure of how fast it starts.
-  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 60_000 });
+  await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 120_000 });
   const game = {
     context,
     page,
@@ -499,8 +499,12 @@ async function desktop(browser, base) {
   });
 
   await check('desktop: the cheat opens every chapter and wins the one in play, and sets no record', async () => {
-    const c = await open(browser, base, { width: 1280, height: 720, query: 'quality=low&cheat' });
+    // the first copy stands still while the second starts and runs: two games drawn in software at once
+    // have taken more than a minute to start on a small test machine
+    await g.page.evaluate(() => window.__gandiva.manual(true));
+    let c;
     try {
+      c = await open(browser, base, { width: 1280, height: 720, query: 'quality=low&cheat' });
       let s = await c.snap();
       equal(s.unlocked, 4, '?cheat opens every chapter');
       await c.click('Chapters');
@@ -524,7 +528,8 @@ async function desktop(browser, base) {
       equal(await c.heading(), 'The Bed of Arrows', 'the chapter won by typing');
       c.noProblems();
     } finally {
-      await c.context.close();
+      await c?.context.close();
+      await g.page.evaluate(() => window.__gandiva.manual(false));
     }
     // and without the cheat, the word does nothing
     await g.page.evaluate(() => window.__gandiva.game.startChapter(0, 0));
