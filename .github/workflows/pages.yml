@@ -69,7 +69,14 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+        # The download of the browser fails now and then on the runner; one failure must not fail the run.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "The browser did not install (attempt $attempt of 3); trying again in 20 s"
+            sleep 20
+          done
+          exit 1
       - name: Wait until the new pages are being served
         id: served
         env:

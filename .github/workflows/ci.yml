@@ -31,7 +31,14 @@ jobs:
       - name: Build
         run: npx vite build
       - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+        # The download of the browser fails now and then on the runner; one failure must not fail the run.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "The browser did not install (attempt $attempt of 3); trying again in 20 s"
+            sleep 20
+          done
+          exit 1
       - name: The game, played through in a browser
         run: npm run e2e
       - name: The home page, on six screen sizes
@@ -60,7 +67,14 @@ jobs:
       - run: npm ci
       - run: npx vite build
       - name: Install the test browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        # The download of the browser fails now and then on the runner; one failure must not fail the run.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+            echo "The browser did not install (attempt $attempt of 3); trying again in 20 s"
+            sleep 20
+          done
+          exit 1
       - name: The home page, on six screen sizes
         run: npm run e2e:site
         env:
