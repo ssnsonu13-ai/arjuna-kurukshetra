@@ -4,6 +4,8 @@
  */
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { HorseRenderer } from '../art/horse';
+import { Birds } from '../world/Birds';
+import { installGrade } from './grade';
 import { BlobShadows, SoldierRenderer } from '../art/soldiers';
 import { Audio } from '../audio/Audio';
 import { Campaign } from '../campaign/Campaign';
@@ -109,6 +111,7 @@ export class Game {
   readonly events = new Emitter<GameEvents>();
   readonly markers: Markers;
   readonly flora: Flora;
+  private readonly birds: Birds;
   readonly hud: Hud;
   readonly menus: Menus;
   readonly touch: Touch;
@@ -175,6 +178,7 @@ export class Game {
     this.renderer = new WebGLRenderer({ canvas, antialias: spec.antialias, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = spec.shadows;
     this.renderer.shadowMap.type = PCFShadowMap;
+    installGrade(this.renderer);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.lost = true;
@@ -184,9 +188,10 @@ export class Game {
       this.lost = false;
     });
 
-    this.sky = new Sky(this.scene, spec.shadows, spec.shadowSize);
+    this.sky = new Sky(this.scene, spec.shadows, spec.shadowSize, spec.level === 'low');
     this.field = new Battlefield(this.scene, spec);
     this.flora = new Flora(this.scene, spec);
+    this.birds = new Birds(this.scene, spec.level === 'low' ? 8 : spec.level === 'medium' ? 14 : 21);
     this.soldiers = new SoldierRenderer(this.scene, spec.unitCap + 120);
     this.horses = new HorseRenderer(this.scene, 150);
     this.blobs = new BlobShadows(this.scene, spec.unitCap + 260);
@@ -683,13 +688,15 @@ export class Game {
     this.blobs.end();
     this.arrows.render();
     this.markers.update(this.time, this.camera.position.x, this.camera.position.z);
-    this.field.update(this.time);
+    this.field.update(this.time, this.sky.skyColor);
+    this.birds.update(this.time, this.sky.fogColor, this.sky.fog.density);
 
     const p = this.player;
     if (this.rig.inShot) {
       const l = this.rig.shotLook;
       this.sky.follow(l.x, l.y, l.z);
     } else this.sky.follow(p.x, p.y, p.z);
+    this.sky.setTime(this.time);
     const cam = this.camera.position;
     this.flora.update(
       this.time,

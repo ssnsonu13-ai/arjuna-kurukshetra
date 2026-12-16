@@ -1,6 +1,6 @@
 /** Scenery: tents, trees, practice targets and the litter of a battlefield. */
-import { Euler, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
-import type { Rng } from '../core/rng';
+import { Color, Euler, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Rng } from '../core/rng';
 import { ball, box, cone, cyl, merge, shadeByHeight } from './geo';
 import { PAL } from './palette';
 import { PAINT } from './rig';
@@ -45,22 +45,117 @@ export function pavilionGeometry(canvas: number, trim: number): BufferGeometry {
   return shadeByHeight(merge(parts), 0.8, 1);
 }
 
-/** A broad shade tree of the plains. */
+const _a = new Vector3();
+const _b = new Vector3();
+const _up = new Vector3(0, 1, 0);
+const _qq = new Quaternion();
+const _leaf = new Color();
+const _sun = new Color(0xa9b552);
+
+/** A bough from one point to another. */
+function bough(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r0: number, r1: number, color: number): BufferGeometry {
+  _a.set(ax, ay, az);
+  _b.set(bx, by, bz);
+  const len = _a.distanceTo(_b);
+  const g = cyl(r1, r0, len, color, undefined, 5);
+  _b.sub(_a).normalize();
+  g.applyQuaternion(_qq.setFromUnitVectors(_up, _b));
+  g.translate(ax + _b.x * len * 0.5, ay + _b.y * len * 0.5, az + _b.z * len * 0.5);
+  return g;
+}
+
+/**
+ * One mass of leaves: a lumpy ball whose light follows the whole crown rather than the ball, so
+ * that a tree reads as one rounded head of foliage, bright above and dark beneath.
+ */
+function foliage(
+  rng: Rng,
+  cx: number,
+  cy: number,
+  cz: number,
+  r: number,
+  squash: number,
+  green: number,
+  crown: readonly [number, number, number],
+  crownR: number,
+): BufferGeometry {
+  const g = ball(1, 0xffffff, undefined, 1);
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const col = g.getAttribute('color');
+  const sa = rng.range(0, 6.28);
+  const sb = rng.range(0, 6.28);
+  const sc = rng.range(0, 6.28);
+  for (let i = 0; i < pos.count; i++) {
+    const nx = pos.getX(i);
+    const ny = pos.getY(i);
+    const nz = pos.getZ(i);
+    // the same for every corner that shares a point, so the ball stays closed
+    const lump = 1 + 0.2 * Math.sin(nx * 5.1 + sa) * Math.sin(ny * 4.3 + sb) + 0.12 * Math.sin(nz * 8.7 + sc + nx * 3.1);
+    const x = cx + nx * r * lump;
+    const y = cy + ny * r * lump * squash;
+    const z = cz + nz * r * lump;
+    pos.setXYZ(i, x, y, z);
+    _a.set(x - crown[0], (y - crown[1]) * 1.25 + crownR * 0.25, z - crown[2]).normalize();
+    _b.set(nx, ny, nz).multiplyScalar(0.5).add(_a.multiplyScalar(0.5)).normalize();
+    nor.setXYZ(i, _b.x, _b.y, _b.z);
+    const t = Math.min(1, Math.max(0, (y - (crown[1] - crownR * 0.55)) / (crownR * 1.3)));
+    const fleck = 0.94 + 0.12 * Math.sin(x * 9.7 + y * 13.1 + z * 7.3 + sa);
+    _leaf
+      .set(green)
+      .lerp(_sun, t * t * 0.42)
+      .multiplyScalar((0.46 + 0.62 * t) * fleck);
+    col.setXYZ(i, _leaf.r, _leaf.g, _leaf.b);
+  }
+  return g;
+}
+
+const TREE_GREENS = [0x4b7a2c, 0x588a32, 0x436c2a, 0x66903a];
+const BARK = 0x574232;
+
+/** A broad shade tree of the plains: a forked trunk under a wide head of leaves. */
 export function treeGeometry(rng: Rng): BufferGeometry {
   const h = rng.range(3.2, 5.2);
-  const parts: BufferGeometry[] = [cyl(0.24, 0.42, h, 0x5a4330, { t: [0, h / 2, 0] }, 6)];
-  const greens = [0x5f6b3a, 0x6f7a44, 0x556236, 0x7a8048];
   const blobs = rng.int(3, 5);
+  // (these draws come first and in this order so that the field is laid out as it always was)
+  const masses: { r: number; green: number; x: number; y: number; z: number; squash: number }[] = [];
   for (let i = 0; i < blobs; i++) {
     const r = rng.range(1.5, 2.6);
-    parts.push(
-      ball(r, rng.pick(greens), {
-        t: [rng.spread(1.6), h + rng.range(-0.2, 1.4), rng.spread(1.6)],
-        s: [1, rng.range(0.6, 0.85), 1],
-      }),
-    );
+    const green = rng.pick(TREE_GREENS);
+    const x = rng.spread(1.6);
+    const y = h + rng.range(-0.2, 1.4);
+    const z = rng.spread(1.6);
+    masses.push({ r, green, x, y, z, squash: rng.range(0.6, 0.85) });
   }
-  return shadeByHeight(merge(parts), 0.62, 1.05);
+  const own = new Rng(Math.floor(h * 1e6) + blobs * 7919);
+  let crownR = 0;
+  const crown: [number, number, number] = [0, 0, 0];
+  for (const m of masses) {
+    crown[0] += m.x / blobs;
+    crown[1] += m.y / blobs;
+    crown[2] += m.z / blobs;
+  }
+  for (const m of masses) crownR = Math.max(crownR, Math.hypot(m.x - crown[0], m.z - crown[2]) + m.r);
+  const fork = h * 0.52;
+  const parts: BufferGeometry[] = [
+    cyl(0.25, 0.4, fork, BARK, { t: [0, fork / 2, 0] }, 7),
+    // the flare of the roots
+    cone(0.72, 0.7, BARK, { t: [0, 0.3, 0] }, 7),
+  ];
+  for (const m of masses) {
+    parts.push(bough(0, fork - 0.15, 0, m.x * 0.8, m.y - m.r * 0.25, m.z * 0.8, 0.22, 0.09, BARK));
+    parts.push(foliage(own, m.x, m.y, m.z, m.r * 0.9, m.squash, m.green, crown, crownR));
+    // smaller sprays round each mass break up its outline
+    const sprays = 3;
+    for (let k = 0; k < sprays; k++) {
+      const a = own.range(0, Math.PI * 2);
+      const d = m.r * own.range(0.6, 0.95);
+      parts.push(
+        foliage(own, m.x + Math.cos(a) * d, m.y + own.range(-0.35, 0.55) * m.r, m.z + Math.sin(a) * d, m.r * own.range(0.4, 0.58), 0.8, own.pick(TREE_GREENS), crown, crownR),
+      );
+    }
+  }
+  return merge(parts);
 }
 
 /** A palmyra palm: the tree on Bhishma's banner. */
@@ -74,14 +169,14 @@ export function palmGeometry(rng: Rng): BufferGeometry {
     const a = (i / fronds) * Math.PI * 2 + rng.spread(0.2);
     const droop = rng.range(0.25, 0.75);
     // a flat blade that leaves the crown at bearing `a` and droops toward its tip
-    const frond = cone(0.75, 2.2, i % 2 ? 0x566a34 : 0x65783c, { t: [0, 1.1, 0] });
+    const frond = cone(0.75, 2.2, i % 2 ? 0x4f7a30 : 0x648f3a, { t: [0, 1.1, 0] });
     frond.scale(1, 1, 0.16);
     frond.rotateX(Math.PI / 2 + droop);
     frond.rotateY(a);
     frond.translate(top[0], top[1] + 0.2, top[2]);
     parts.push(frond);
   }
-  parts.push(ball(0.42, 0x4a5a30, { t: top }, 0));
+  parts.push(ball(0.42, 0x44602c, { t: top }, 0));
   return merge(parts);
 }
 

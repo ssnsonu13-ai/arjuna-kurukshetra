@@ -13,7 +13,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
+  MeshPhongMaterial,
   PlaneGeometry,
   Vector3,
   type BufferGeometry,
@@ -103,6 +103,7 @@ export class Battlefield {
   readonly obstacles: Obstacle[] = [];
   private readonly flags: Mesh[] = [];
   private readonly water: Mesh;
+  private readonly waterUniforms = { uWaterTime: { value: 0 }, uWaterSky: { value: new Color(0x9fb8d8) } };
 
   constructor(scene: Scene, spec: QualitySpec) {
     const rng = new Rng(18_071_947);
@@ -110,7 +111,31 @@ export class Battlefield {
     scene.add(this.ground);
 
     // --- the river along the northern edge ---
-    const waterMat = new MeshLambertMaterial({ color: PAL.river, transparent: true, opacity: 0.86 });
+    // Water: it takes the colour of the sky where it is seen at a low angle, keeps its own green
+    // depth where it is looked down into, and its ripples catch the sun.
+    const waterMat = new MeshPhongMaterial({ color: 0x3f6f78, specular: 0xfff2d2, shininess: 90, transparent: true, opacity: 0.9 });
+    waterMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.waterUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWater;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = (modelMatrix * vec4(position, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWater;\nuniform float uWaterTime;\nuniform vec3 uWaterSky;')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+{
+  float t = uWaterTime;
+  vec2 w = vWater;
+  float rx = 0.07 * sin(w.x * 0.9 + t * 1.3) + 0.05 * sin(w.x * 2.3 - t * 1.7 + w.y * 1.1) + 0.03 * sin(w.x * 5.1 + w.y * 4.3 + t * 2.4);
+  float rz = 0.07 * sin(w.y * 1.7 + t * 1.1) + 0.05 * sin(w.y * 3.1 + w.x * 0.7 - t * 1.9) + 0.03 * sin(w.y * 6.3 - w.x * 3.7 + t * 2.1);
+  normal = normalize(normal + (viewMatrix * vec4(rx, 0.0, rz, 0.0)).xyz);
+  float glance = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uWaterSky, 0.25 + 0.7 * glance);
+}`,
+        );
+    };
+    waterMat.customProgramCacheKey = () => 'water-1';
     this.water = new Mesh(new PlaneGeometry(FIELD.half * 2, FIELD.riverHalfWidth * 2 + 30), waterMat);
     this.water.rotation.x = -Math.PI / 2;
     this.water.position.set(0, -1.0, FIELD.riverZ);
@@ -371,7 +396,9 @@ export class Battlefield {
   }
 
   /** Per-frame scenery motion: the camp standards ripple. */
-  update(t: number): void {
+  update(t: number, sky?: Color): void {
+    this.waterUniforms.uWaterTime.value = t;
+    if (sky) this.waterUniforms.uWaterSky.value.copy(sky);
     for (let i = 0; i < this.flags.length; i++) waveFlag(this.flags[i]!, t + i * 1.7, 1);
   }
 

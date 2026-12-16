@@ -5,7 +5,8 @@
  * `?cast=portrait&who=Karna` for one of them alone and `?cast=troops` for the
  * common soldiers of the three hosts as they are drawn near the eye.
  */
-import { PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Mesh, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { animateElephant, buildElephant } from '../art/elephant';
 import { poseAimBow, poseGuard, poseIdle, poseRun, poseSlash } from '../art/anim';
 import { EMBLEM_HEIGHT, EMBLEM_WIDTH, drawEmblem, type EmblemId } from '../art/emblems';
 import {
@@ -225,10 +226,23 @@ function portrait(params: URLSearchParams): void {
   scene.fog = null;
 
   const rig = new HeroRig(m.look, m.scale);
-  scene.add(rig.group);
+  if (who === 'elephant') {
+    const e = buildElephant(num('far', 0) ? 0x8f2227 : 0x9a1f24, 0xe6b84a, true);
+    e.group.rotation.y = Math.PI / 2;
+    animateElephant(e, num('phase', 0), num('stride', 0), num('t', 0), num('rage', 0));
+    scene.add(e.group);
+    const ground = new Mesh(new PlaneGeometry(30, 30), new MeshLambertMaterial({ color: 0xb89a66 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+  } else {
+    scene.add(rig.group);
+  }
   rig.setPosition(0, 0, 0, Math.PI / 2);
   poseIdle(rig.pose, 0, m.bow ? 'bow' : 'none');
-  if (m.bow) {
+  if (who === 'elephant') {
+    // nothing to pose
+  } else if (m.bow) {
     const bow = new Bow(m.bow);
     scene.add(bow.group);
     solveArcher(rig, bow, new Vector3(1, lift, 0).normalize(), draw, draw > 0 ? 1 : 0);

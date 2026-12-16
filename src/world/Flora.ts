@@ -16,6 +16,7 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
+  FrontSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
@@ -83,6 +84,8 @@ interface LayerOptions {
   tint: boolean;
   seed: number;
   shadows: boolean;
+  /** Light the plant by its own shape (bushes, stones) rather than as blades standing in the light. */
+  solid?: boolean;
 }
 
 /** Uniforms every layer shares and Flora moves each frame. */
@@ -112,7 +115,7 @@ function layer(opts: LayerOptions, shared: Shared): Mesh {
   geo.setAttribute('aInst', new InstancedBufferAttribute(inst, 4));
   geo.instanceCount = opts.count;
 
-  const mat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const mat = new MeshLambertMaterial({ vertexColors: true, side: opts.solid ? FrontSide : DoubleSide });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, {
       uTile: { value: opts.tile },
@@ -139,7 +142,12 @@ uniform vec2 uScale;
 uniform vec2 uSway;
 ${GROUND_GLSL}`,
       )
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * normal);')
+      .replace(
+        '#include <beginnormal_vertex>',
+        opts.solid
+          ? 'vec3 objectNormal = normalize(vec3(cos(aInst.z) * normal.x + sin(aInst.z) * normal.z, normal.y + 0.25, -sin(aInst.z) * normal.x + cos(aInst.z) * normal.z));'
+          : 'vec3 objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * normal);',
+      )
       .replace(
         '#include <begin_vertex>',
         `vec3 transformed;
@@ -173,7 +181,7 @@ ${GROUND_GLSL}`,
       );
   };
   // the instances are placed by the shader, so the cache key must tell layers apart
-  mat.customProgramCacheKey = () => `flora-${opts.tint ? 't' : 'p'}`;
+  mat.customProgramCacheKey = () => `flora-${opts.tint ? 't' : 'p'}${opts.solid ? 's' : ''}`;
   const mesh = new Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.receiveShadow = opts.shadows;
@@ -260,32 +268,48 @@ function shrubGeometry(seed: number, leaf: number, flower?: number): BufferGeome
   const b = new Builder();
   const c = new Color();
   const base = new Color(leaf);
+  const sunlit = new Color(0xa3b24e);
   const blooms = flower !== undefined ? new Color(flower) : null;
-  const lumps = 7;
+  const lumps = 12;
   for (let i = 0; i < lumps; i++) {
     const a = rng.range(0, Math.PI * 2);
-    const r = rng.range(0.05, 0.32);
+    // a few big masses in the middle, small sprays round the edge
+    const outer = i >= 5;
+    const r = outer ? rng.range(0.26, 0.46) : rng.range(0.0, 0.2);
     const cx = Math.cos(a) * r;
     const cz = Math.sin(a) * r;
-    const cy = rng.range(0.18, 0.48);
-    const rad = rng.range(0.2, 0.3);
-    // a lumpy low-poly ball, darker underneath
+    const cy = outer ? rng.range(0.1, 0.34) : rng.range(0.26, 0.52);
+    const rad = outer ? rng.range(0.1, 0.19) : rng.range(0.2, 0.3);
+    const hue = rng.range(0.82, 1.14);
     const RINGS = 4;
-    const AROUND = 8;
+    const AROUND = 7;
     const grid: number[][] = [];
     for (let r = 0; r <= RINGS; r++) {
       const phi = -Math.PI / 2 + (r / RINGS) * Math.PI;
       const row: number[] = [];
       for (let k = 0; k < AROUND; k++) {
         const t = (k / AROUND) * Math.PI * 2;
-        const rr = rad * (r === 0 || r === RINGS ? 1 : rng.range(0.82, 1.18));
+        const rr = rad * (r === 0 || r === RINGS ? 1 : rng.range(0.72, 1.3));
         const nx = Math.cos(t) * Math.cos(phi);
         const ny = Math.sin(phi);
         const nz = Math.sin(t) * Math.cos(phi);
-        const shade = 0.5 + 0.55 * (0.5 + 0.5 * ny) + rng.spread(0.07);
-        const isBloom = blooms !== null && r >= 3 && rng.chance(0.14);
+        const x = cx + nx * rr;
+        const y = Math.max(0, cy + ny * rr * 0.85);
+        const z = cz + nz * rr;
+        // dark at the foot and in the heart of the bush, bright where the leaves face the sky
+        const up = Math.min(1, y / 0.75);
+        const shade = (0.26 + 0.44 * up + 0.12 * ny) * hue + rng.spread(0.05);
+        const isBloom = blooms !== null && r >= 3 && rng.chance(0.16);
+        // the light falls on the bush as a whole, not on each ball of it
+        const ox = x * 1.1;
+        const oy = y - 0.12;
+        const ol = Math.hypot(ox, oy, z * 1.1) || 1;
+        const mx = nx * 0.45 + (ox / ol) * 0.55;
+        const my = ny * 0.45 + (oy / ol) * 0.55;
+        const mz = nz * 0.45 + ((z * 1.1) / ol) * 0.55;
+        const ml = Math.hypot(mx, my, mz) || 1;
         row.push(
-          b.vert(cx + nx * rr, Math.max(0, cy + ny * rr * 0.8), cz + nz * rr, nx, ny, nz, isBloom ? blooms : c.copy(base).multiplyScalar(shade)),
+          b.vert(x, y, z, mx / ml, my / ml, mz / ml, isBloom ? blooms : c.copy(base).lerp(sunlit, up * up * 0.12).multiplyScalar(shade)),
         );
       }
       grid.push(row);
@@ -432,8 +456,8 @@ export class Flora {
     uCenter: { value: new Vector2() },
     uPush: { value: new Vector3(0, 0, 1.1) },
     uWind: { value: new Vector2(0.8, 0.6).normalize() },
-    uLush: { value: new Color(0x8cbf48) },
-    uDry: { value: new Color(0xe0bf6a) },
+    uLush: { value: new Color(0x78ab40) },
+    uDry: { value: new Color(0xc9b06a) },
   };
   private readonly moteMat: ShaderMaterial;
   readonly group: Mesh[] = [];
@@ -505,7 +529,7 @@ export class Flora {
     );
     const shrubs = layer(
       {
-        geometry: merge([shrubGeometry(41, 0x4c7a2c), shrubGeometry(42, 0x5b7f31, 0xf0c03a)]),
+        geometry: merge([shrubGeometry(41, 0x35591f), shrubGeometry(42, 0x426425, 0xf0c03a), shrubGeometry(43, 0x4c5f28)]),
         count: n(90, 170, 240),
         tile: n(90, 100, 110),
         fadeFrom: 34,
@@ -519,6 +543,7 @@ export class Flora {
         tint: false,
         seed: 504,
         shadows,
+        solid: true,
       },
       this.shared,
     );
@@ -557,6 +582,7 @@ export class Flora {
         tint: false,
         seed: 506,
         shadows,
+        solid: true,
       },
       this.shared,
     );

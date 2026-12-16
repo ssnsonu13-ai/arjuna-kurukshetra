@@ -16,7 +16,6 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { clamp, smoothstep } from '../core/math';
-import { PAL } from '../art/palette';
 
 export const FIELD = {
   /** Half-size of the rendered ground. */
@@ -99,50 +98,113 @@ function valueNoise(x: number, z: number): number {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
 
-function grainTexture(): CanvasTexture {
-  const size = 256;
+/** The close grain of the ground: clods, pebbles, cracks in the dried earth and the marks of hooves. */
+function grainCanvas(): HTMLCanvasElement {
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#e9e4da';
-    ctx.fillRect(0, 0, size, size);
-    // Speckle: pebbles, hoof-marks, dry stubble.
-    let seed = 1234567;
-    const rnd = (): number => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < 5200; i++) {
-      const x = rnd() * size;
-      const y = rnd() * size;
-      const r = 0.4 + rnd() * 1.6;
-      const v = Math.floor(170 + rnd() * 85);
-      ctx.fillStyle = `rgba(${v},${v - 8},${v - 22},${0.25 + rnd() * 0.5})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+  if (!ctx) return canvas;
+  ctx.fillStyle = '#d9d2c4';
+  ctx.fillRect(0, 0, size, size);
+  let seed = 1234567;
+  const rnd = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  // drawn nine times, shifted by the size of the tile, so that the edges meet
+  const tiled = (x: number, y: number, r: number, draw: (x: number, y: number) => void): void => {
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        if (x + ox < -r || x + ox > size + r || y + oy < -r || y + oy > size + r) continue;
+        draw(x + ox, y + oy);
+      }
     }
-    for (let i = 0; i < 500; i++) {
-      const x = rnd() * size;
-      const y = rnd() * size;
-      ctx.strokeStyle = `rgba(120,104,70,${0.15 + rnd() * 0.25})`;
-      ctx.lineWidth = 0.6 + rnd();
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (rnd() - 0.5) * 9, y + (rnd() - 0.5) * 9);
-      ctx.stroke();
-    }
+  };
+  // broad soft patches of lighter and darker earth
+  for (let i = 0; i < 70; i++) {
+    const r = 24 + rnd() * 70;
+    const dark = rnd() < 0.55;
+    const a = 0.05 + rnd() * 0.1;
+    tiled(rnd() * size, rnd() * size, r, (x, y) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, dark ? `rgba(92,74,50,${a})` : `rgba(255,246,226,${a})`);
+      g.addColorStop(1, dark ? 'rgba(92,74,50,0)' : 'rgba(255,246,226,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    });
   }
+  // grit
+  for (let i = 0; i < 16000; i++) {
+    const v = Math.floor(120 + rnd() * 135);
+    ctx.fillStyle = `rgba(${v},${v - 10},${v - 26},${0.18 + rnd() * 0.4})`;
+    ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
+  }
+  // cracks in the dried mud: short broken lines that fork
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    let x = rnd() * size;
+    let y = rnd() * size;
+    let a = rnd() * Math.PI * 2;
+    ctx.strokeStyle = `rgba(74,58,40,${0.3 + rnd() * 0.35})`;
+    ctx.lineWidth = 0.8 + rnd() * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const steps = 3 + Math.floor(rnd() * 6);
+    for (let k = 0; k < steps; k++) {
+      a += (rnd() - 0.5) * 1.3;
+      x += Math.cos(a) * (5 + rnd() * 10);
+      y += Math.sin(a) * (5 + rnd() * 10);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // pebbles and clods: lit from one side, with a shadow on the other
+  for (let i = 0; i < 520; i++) {
+    const r = 1.2 + rnd() * rnd() * 5.5;
+    const v = Math.floor(150 + rnd() * 90);
+    tiled(rnd() * size, rnd() * size, r + 2, (x, y) => {
+      ctx.fillStyle = 'rgba(60,46,30,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(x + r * 0.35, y + r * 0.4, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgb(${v},${v - 8},${v - 22})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,236,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.3, y - r * 0.3, r * 0.45, r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  // dry stubble and straw
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    ctx.strokeStyle = rnd() < 0.5 ? `rgba(120,100,60,${0.2 + rnd() * 0.3})` : `rgba(236,222,170,${0.2 + rnd() * 0.3})`;
+    ctx.lineWidth = 0.6 + rnd();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12);
+    ctx.stroke();
+  }
+  return canvas;
+}
+
+function tiledTexture(canvas: HTMLCanvasElement, colour: boolean): CanvasTexture {
   const tex = new CanvasTexture(canvas);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(170, 170);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.repeat.set(GRAIN_REPEAT, GRAIN_REPEAT);
+  if (colour) tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
+
+/** How many times the grain repeats across the ground: one tile is about eight metres. */
+const GRAIN_REPEAT = 176;
 
 /** Build the ground mesh with baked vertex colours. */
 export function buildGround(segments: number): Mesh {
@@ -151,13 +213,14 @@ export function buildGround(segments: number): Mesh {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
-  const base = new Color(PAL.dust);
-  const dark = new Color(PAL.dustDark);
-  const light = new Color(PAL.dustLight);
-  const grass = new Color(PAL.grassDry);
-  const mud = new Color(0x5d5a42);
-  const meadowLush = new Color(0x6b843a);
-  const meadowDry = new Color(0x9c8a4c);
+  const base = new Color(0xa88a62);
+  const dark = new Color(0x7d6145);
+  const light = new Color(0xcdb488);
+  const red = new Color(0x9c6a48);
+  const grass = new Color(0x8f8e4c);
+  const mud = new Color(0x51503a);
+  const meadowLush = new Color(0x587c32);
+  const meadowDry = new Color(0x8c8446);
   const dry = new Color();
   const c = new Color();
   for (let i = 0; i < pos.count; i++) {
@@ -168,6 +231,10 @@ export function buildGround(segments: number): Mesh {
     const n2 = valueNoise(x * 0.07 - 3, z * 0.07 + 19);
     c.copy(base).lerp(light, smoothstep(0.45, 0.9, n1) * 0.7);
     c.lerp(dark, smoothstep(0.55, 0.15, n1) * 0.55 + n2 * 0.18);
+    // veins of redder earth, and the finer mottling of any open ground
+    const n3 = valueNoise(x * 0.009 - 31, z * 0.012 + 5);
+    c.lerp(red, smoothstep(0.55, 0.85, n3) * 0.45);
+    c.multiplyScalar(0.9 + 0.2 * valueNoise(x * 0.31 + 7, z * 0.31 - 13));
     // Dry grass survives at the edges; the middle is trampled bare.
     const edge = smoothstep(150, 330, Math.max(Math.abs(z), Math.abs(x) * 0.62));
     c.lerp(grass, edge * 0.55 * smoothstep(0.3, 0.8, n2));
@@ -183,7 +250,22 @@ export function buildGround(segments: number): Mesh {
   }
   geo.setAttribute('color', new BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mat = new MeshLambertMaterial({ vertexColors: true, map: grainTexture() });
+  const grain = grainCanvas();
+  const mat = new MeshLambertMaterial({
+    vertexColors: true,
+    map: tiledTexture(grain, true),
+    bumpMap: tiledTexture(grain, false),
+    bumpScale: 1.6,
+  });
+  // The grain is laid twice, the second time several tiles wide, so that the plain does not repeat like a carpet.
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+diffuseColor.rgb *= 0.62 + 0.5 * texture2D( map, vMapUv * 0.137 + 0.31 ).rgb;`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'ground-1';
   const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'ground';
