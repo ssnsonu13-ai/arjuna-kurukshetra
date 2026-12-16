@@ -1,10 +1,16 @@
 /**
  * Horses, instanced: one body mesh plus eight leg segments per animal, all
  * animated procedurally from a stride phase.
+ *
+ * There are two sets of shapes. Horses near the eye are sculpted (sculpt.ts):
+ * a real barrel, neck, head and legs. Those far off, where the difference
+ * cannot be seen, keep the old light shapes built from a few primitives.
  */
-import { Color, Matrix4, type BufferGeometry, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Matrix4, type Scene } from 'three';
 import { clamp01, lerp, smoothstep } from '../core/math';
+import { sculptCoarseness } from './body';
 import { ball, box, cone, cyl, limb, merge } from './geo';
+import { Sculpture, type Sculpted } from './sculpt';
 import { mMove, mRotX } from './skeleton';
 import { Batch } from './soldiers';
 
@@ -61,6 +67,92 @@ function lowerLegGeometry(): BufferGeometry {
   return merge([limb(0.46, 0.05, 0.04, 0xffffff, 5), box(0.1, 0.08, 0.12, 0x444444, { t: [0, -0.48, 0.01] })]);
 }
 
+// --- sculpted shapes for the horses near the eye ---
+
+const COAT = 0;
+const MANE = 1;
+const RED = 2;
+const GOLD = 3;
+const EYE = 4;
+const MUZZLE = 5;
+const HOOF = 6;
+/** Painted white where the instance's coat colour should show through. */
+const HORSE_PAINT = [0xffffff, 0x4c4a48, 0xc23a34, 0xe0ae48, 0x0d0b0a, 0xb9b2ac, 0x3c3836];
+
+function horsePainted(m: Sculpted): BufferGeometry {
+  const col = new Float32Array(m.count * 3);
+  const c = new Color();
+  for (let v = 0; v < m.count; v++) {
+    c.set(HORSE_PAINT[m.region[v]!] ?? 0xffffff);
+    col[v * 3] = c.r;
+    col[v * 3 + 1] = c.g;
+    col[v * 3 + 2] = c.b;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(m.position, 3));
+  g.setAttribute('normal', new BufferAttribute(m.normal, 3));
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  g.setIndex(new BufferAttribute(m.count > 65535 ? m.index : new Uint16Array(m.index), 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+function sculptedBody(): BufferGeometry {
+  const s = new Sculpture([new Matrix4()]);
+  // barrel, chest and quarters
+  s.cone(0, COAT, [0, 0, -0.45], 0.33, [0, 0, 0.4], 0.3);
+  s.ball(0, COAT, [0, -0.02, 0.5], [0.29, 0.33, 0.3], 0.08);
+  s.ball(0, COAT, [0, 0.04, -0.55], [0.33, 0.35, 0.34], 0.08);
+  s.ball(0, COAT, [0, 0.27, 0.32], [0.1, 0.1, 0.22], 0.08);
+  for (const x of [1, -1]) {
+    s.ball(0, COAT, [0.16 * x, -0.05, -0.55], [0.17, 0.28, 0.26], 0.06);
+    s.ball(0, COAT, [0.17 * x, -0.08, 0.45], [0.14, 0.26, 0.2], 0.06);
+  }
+  // neck and head
+  s.cone(0, COAT, [0, 0.2, 0.55], 0.24, [0, 0.74, 1.0], 0.13, 0.1);
+  s.cone(0, COAT, [0, 0.8, 1.02], 0.125, [0, 0.6, 1.38], 0.075, 0.05);
+  s.ball(0, COAT, [0, 0.7, 1.08], [0.105, 0.13, 0.13], 0.04);
+  s.ball(0, COAT, [0, 0.575, 1.4], [0.075, 0.07, 0.075], 0.03);
+  for (const x of [1, -1]) {
+    s.cone(0, COAT, [0.07 * x, 0.9, 1.0], 0.04, [0.09 * x, 1.04, 0.98], 0.014, 0.015);
+    s.ball(0, EYE, [0.1 * x, 0.775, 1.14], 0.026, 0.004);
+    s.cutBall(0, [0.042 * x, 0.585, 1.468], 0.016, 0.01);
+  }
+  // mane, forelock and tail
+  s.cone(0, MANE, [0, 0.37, 0.35], 0.055, [0, 0.86, 0.9], 0.045, 0.02);
+  s.ball(0, MANE, [0, 0.87, 1.04], [0.045, 0.05, 0.07], 0.02);
+  s.cone(0, MANE, [0, 0.2, -0.86], 0.065, [0, -0.15, -1.05], 0.055, 0.03);
+  s.cone(0, MANE, [0, -0.15, -1.05], 0.055, [0, -0.62, -1.08], 0.02, 0.02);
+  // harness, painted on: breast-band, collar, noseband and brow-band
+  s.paintBox(0, RED, [0, -0.02, 0.36], [0.5, 0.5, 0.04]);
+  s.paintBox(0, GOLD, [0, 0.3, 0.64], [0.5, 0.032, 0.5], 0, [0.72, 0, 0]);
+  s.paintBox(0, RED, [0, 0.66, 1.27], [0.3, 0.3, 0.014], 0, [0.5, 0, 0]);
+  s.paintBox(0, GOLD, [0, 0.83, 1.1], [0.3, 0.014, 0.1], 0, [0.5, 0, 0]);
+  s.paintBall(0, MUZZLE, [0, 0.56, 1.43], 0.07);
+  return horsePainted(s.carve(0.03 * sculptCoarseness()));
+}
+
+function sculptedUpperLeg(): BufferGeometry {
+  const s = new Sculpture([new Matrix4()]);
+  s.cone(0, COAT, [0, 0.04, 0], 0.1, [0, -0.5, 0], 0.052);
+  s.ball(0, COAT, [0, -0.1, 0], [0.09, 0.2, 0.125], 0.05);
+  s.ball(0, COAT, [0, -UPPER, 0.006], 0.06, 0.03);
+  return horsePainted(s.carve(0.026 * sculptCoarseness()));
+}
+
+function sculptedLowerLeg(): BufferGeometry {
+  const s = new Sculpture([new Matrix4()]);
+  s.cone(0, COAT, [0, 0, 0], 0.05, [0, -0.38, 0], 0.037);
+  s.ball(0, COAT, [0, -0.39, -0.006], 0.046, 0.02);
+  s.cone(0, COAT, [0, -0.39, 0], 0.038, [0, -0.455, 0.028], 0.044, 0.02);
+  s.cone(0, HOOF, [0, -0.468, 0.034], 0.052, [0, -0.51, 0.04], 0.062, 0.004);
+  s.cutBox(0, [0, -0.62, 0], [0.3, 0.1, 0.3], 0, 0.004);
+  return horsePainted(s.carve(0.021 * sculptCoarseness()));
+}
+
+/** Horses nearer than this, in metres, are drawn sculpted. */
+const NEAR = 28;
+
 const HIPS: readonly [number, number, number][] = [
   [0.17, -0.18, 0.5], // front left
   [-0.17, -0.18, 0.5], // front right
@@ -77,17 +169,27 @@ export class HorseRenderer {
   private readonly body: Batch;
   private readonly upper: Batch;
   private readonly lower: Batch;
+  private readonly nearBody: Batch;
+  private readonly nearUpper: Batch;
+  private readonly nearLower: Batch;
+  private eyeX = 0;
+  private eyeZ = 0;
 
   constructor(scene: Scene, capacity: number) {
     this.body = new Batch(scene, horseBodyGeometry(), capacity, 'horse-body');
     this.upper = new Batch(scene, upperLegGeometry(), capacity * 4, 'horse-upper-leg');
     this.lower = new Batch(scene, lowerLegGeometry(), capacity * 4, 'horse-lower-leg');
+    const near = Math.min(capacity, 28);
+    this.nearBody = new Batch(scene, sculptedBody(), near, 'horse-body-near');
+    this.nearUpper = new Batch(scene, sculptedUpperLeg(), near * 4, 'horse-upper-leg-near');
+    this.nearLower = new Batch(scene, sculptedLowerLeg(), near * 4, 'horse-lower-leg-near');
   }
 
-  begin(): void {
-    this.body.n = 0;
-    this.upper.n = 0;
-    this.lower.n = 0;
+  /** @param eyeX,eyeZ where the camera stands, which decides which horses are drawn in full */
+  begin(eyeX = 0, eyeZ = 0): void {
+    this.eyeX = eyeX;
+    this.eyeZ = eyeZ;
+    for (const b of [this.body, this.upper, this.lower, this.nearBody, this.nearUpper, this.nearLower]) b.n = 0;
   }
 
   /**
@@ -119,7 +221,10 @@ export class HorseRenderer {
     e[14] = z;
     e[15] = 1;
     mRotX(e, pitch + 0.05 * gallop * Math.sin(phase));
-    this.body.push(_body, color);
+    const near = (x - this.eyeX) ** 2 + (z - this.eyeZ) ** 2 < NEAR * NEAR && this.nearBody.n < this.nearBody.capacity;
+    const upper = near ? this.nearUpper : this.upper;
+    const lower = near ? this.nearLower : this.lower;
+    (near ? this.nearBody : this.body).push(_body, color);
     const amp = 0.78 * s;
     const kneeAmp = lerp(0.5, 1.25, s) * Math.min(1, s * 4);
     for (let i = 0; i < 4; i++) {
@@ -130,17 +235,15 @@ export class HorseRenderer {
       const le = _leg.elements;
       mMove(le, hip[0], hip[1], hip[2]);
       mRotX(le, -amp * Math.sin(ph) - pitch * 0.8);
-      this.upper.push(_leg, color);
+      upper.push(_leg, color);
       mMove(le, 0, -UPPER, 0);
       mRotX(le, kneeAmp * Math.max(0, Math.cos(ph)) ** 1.5);
-      this.lower.push(_leg, color);
+      lower.push(_leg, color);
     }
   }
 
   end(): void {
-    this.body.flush();
-    this.upper.flush();
-    this.lower.flush();
+    for (const b of [this.body, this.upper, this.lower, this.nearBody, this.nearUpper, this.nearLower]) b.flush();
   }
 }
 

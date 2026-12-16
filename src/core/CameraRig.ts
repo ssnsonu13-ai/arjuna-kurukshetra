@@ -108,9 +108,9 @@ export class CameraRig {
     }
     this.focus = this.fresh ? (focusing ? 1 : 0) : damp(this.focus, focusing ? 1 : 0, 11, dt);
     const f = this.focus;
-    const wantDist = who.mounted ? lerp(8.4, 3.6, f) : lerp(3.8, 2.0, f);
-    const wantSide = who.mounted ? lerp(1.25, 0.95, f) : lerp(0.62, 0.52, f);
-    const wantLift = who.mounted ? lerp(1.55, 0.8, f) : lerp(0.42, 0.16, f);
+    const wantDist = who.mounted ? lerp(5.0, 3.0, f) : lerp(3.15, 1.85, f);
+    const wantSide = who.mounted ? lerp(1.25, 0.9, f) : lerp(0.7, 0.55, f);
+    const wantLift = who.mounted ? lerp(1.2, 0.7, f) : lerp(0.36, 0.14, f);
     if (this.fresh) {
       this.dist = wantDist;
       this.side = wantSide;

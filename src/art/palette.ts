@@ -35,7 +35,7 @@ export const PAL = {
   peacock: 0x1f8a7a,
   peacockEye: 0x2447b8,
   // skin
-  skinDark: 0x5a3a2a, // Arjuna: "Krishna", the dark one
+  skinDark: 0x6b432d, // Arjuna: "Krishna", the dark one
   skinKrishna: 0x3a4f8f, // the conventional blue-dark of Krishna
   skinA: 0x9a6a48,
   skinB: 0x7d5237,

@@ -12,10 +12,12 @@ import {
   CylinderGeometry,
   Euler,
   IcosahedronGeometry,
+  LatheGeometry,
   Matrix4,
   Quaternion,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
   Vector3,
   type ColorRepresentation,
 } from 'three';
@@ -106,6 +108,80 @@ export function torus(
   arc = Math.PI * 2,
 ): BufferGeometry {
   return finish(new TorusGeometry(r, tube, radial, tubular, arc), color, xf);
+}
+
+/**
+ * A shape turned on a lathe about the Y axis. `profile` lists (radius, height)
+ * pairs from the bottom up.
+ */
+export function lathe(
+  profile: readonly (readonly [number, number])[],
+  color: ColorRepresentation,
+  xf?: Xf,
+  segments = 20,
+): BufferGeometry {
+  const pts = profile.map(([r, y]) => new Vector2(Math.max(0, r), y));
+  return finish(new LatheGeometry(pts, segments), color, xf);
+}
+
+/**
+ * A flat band swept along a line of points: a strap, a sash across the chest.
+ * `normals` give which way the band's face looks at each point.
+ */
+export function band(
+  points: readonly Vector3[],
+  normals: readonly Vector3[],
+  width: number,
+  thick: number,
+  color: ColorRepresentation,
+): BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const t = new Vector3();
+  const n = new Vector3();
+  const b = new Vector3();
+  const ring: Vector3[][] = [];
+  const frames: { n: Vector3; b: Vector3 }[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const prev = points[Math.max(0, i - 1)]!;
+    const next = points[Math.min(points.length - 1, i + 1)]!;
+    t.subVectors(next, prev).normalize();
+    n.copy(normals[i]!).addScaledVector(t, -normals[i]!.dot(t)).normalize();
+    b.crossVectors(t, n).normalize();
+    const p = points[i]!;
+    const corner = (sb: number, sn: number): Vector3 =>
+      p.clone().addScaledVector(b, (sb * width) / 2).addScaledVector(n, (sn * thick) / 2);
+    ring.push([corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)]);
+    frames.push({ n: n.clone(), b: b.clone() });
+  }
+  const quad = (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n0: Vector3, n1: Vector3, sign: number): void => {
+    for (const [p, nn] of [
+      [p0, n0],
+      [p1, n0],
+      [p2, n1],
+      [p0, n0],
+      [p2, n1],
+      [p3, n1],
+    ] as const) {
+      pos.push(p.x, p.y, p.z);
+      nor.push(nn.x * sign, nn.y * sign, nn.z * sign);
+    }
+  };
+  for (let i = 0; i + 1 < ring.length; i++) {
+    const a = ring[i]!;
+    const c = ring[i + 1]!;
+    const fa = frames[i]!;
+    const fc = frames[i + 1]!;
+    // outer face, inner face, and the two edges
+    quad(a[0]!, a[1]!, c[1]!, c[0]!, fa.n, fc.n, 1);
+    quad(a[3]!, c[3]!, c[2]!, a[2]!, fa.n, fc.n, -1);
+    quad(a[1]!, a[2]!, c[2]!, c[1]!, fa.b, fc.b, 1);
+    quad(a[0]!, c[0]!, c[3]!, a[3]!, fa.b, fc.b, -1);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  return paint(g, color);
 }
 
 /**

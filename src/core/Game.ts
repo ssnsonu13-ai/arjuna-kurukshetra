@@ -27,6 +27,7 @@ import { Touch } from '../ui/Touch';
 import { Battlefield, PLACES } from '../world/Battlefield';
 import { Flora } from '../world/Flora';
 import { HeroRig } from '../art/rig';
+import { setSculptDetail } from '../art/body';
 import { Markers } from '../world/Markers';
 import { Sky } from '../world/Sky';
 import { CameraRig, type Followed } from './CameraRig';
@@ -168,6 +169,8 @@ export class Game {
       memory: nav.deviceMemory ?? 0,
     });
     const spec = this.spec;
+    // phones and the low setting get figures sculpted on a coarser grid: fewer triangles, the same shapes
+    setSculptDetail(spec.level === 'low' || coarse ? 'coarse' : 'fine');
 
     this.renderer = new WebGLRenderer({ canvas, antialias: spec.antialias, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = spec.shadows;
@@ -667,7 +670,7 @@ export class Game {
   /** Draw the frame. */
   draw(): void {
     this.soldiers.begin();
-    this.horses.begin();
+    this.horses.begin(this.camera.position.x, this.camera.position.z);
     this.blobs.begin();
     this.units.render(this);
     const actors = this.actors;

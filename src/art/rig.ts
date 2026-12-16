@@ -4,25 +4,56 @@
  * bow whose string and nocked arrow follow the draw.
  */
 import {
+  Bone,
   CylinderGeometry,
   Group,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshPhongMaterial,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
   Vector3,
   type BufferGeometry,
   type Object3D,
 } from 'three';
 import { clamp, lerp } from '../core/math';
+import { bodyGeometry, cuirassGeometry, eyeGeometry, handGeometry, headGeometry, restInverses } from './body';
 import { BodyHull, Strand, type StrandSpec } from './cloth';
-import { buildFigure, type Look } from './figures';
+import { buildFigure, headStyleOf, paintOf, type Look } from './figures';
 import { PAL } from './palette';
 import { BODY, BODY_PART_COUNT, P, Pose, makeMatrices, solveSkeleton } from './skeleton';
 import { arrowGeometry, bowGeometry, type BowStyle } from './weapons';
 
 /** One material for every painted (vertex-coloured) model in the game. */
 export const PAINT = new MeshLambertMaterial({ vertexColors: true });
+
+/**
+ * The material of the named figures. On top of the painted colour it reads a
+ * `shine` from each vertex (skin has a little, cloth none, gold and gems a
+ * lot), and it lifts the edges of a figure with the light of the sky, so that
+ * a hero stands clear of the ground behind him.
+ */
+export const HERO = new MeshPhongMaterial({ vertexColors: true, shininess: 36, specular: 0xfff1cf });
+HERO.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vShine;')
+    .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength = vShine;')
+    .replace(
+      '#include <opaque_fragment>',
+      [
+        'float heroRim = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.6);',
+        'outgoingLight += (reflectedLight.indirectDiffuse * 0.55 + reflectedLight.directDiffuse * 0.1) * heroRim;',
+        '#include <opaque_fragment>',
+      ].join('\n'),
+    );
+};
+HERO.customProgramCacheKey = () => 'hero-1';
 const STRING_MAT = new MeshBasicMaterial({ color: 0xf4ecd8 });
 
 interface Attachment {
@@ -43,7 +74,13 @@ export class HeroRig {
   z = 0;
   yaw = 0;
   readonly scale: number;
+  /** What he wears, one mesh per body part. */
   private readonly meshes: Mesh[] = [];
+  /** Head, hands and cuirass: rigid pieces that ride on one bone each. */
+  private readonly rigid: { mesh: Mesh; part: number }[] = [];
+  private readonly body: SkinnedMesh;
+  private readonly bones: Bone[] = [];
+  private readonly bounds = new Sphere();
   private readonly attachments: Attachment[] = [];
   private readonly strands: Strand[] = [];
   private readonly hull = new BodyHull();
@@ -62,11 +99,37 @@ export class HeroRig {
 
   constructor(look: Look, scale = 1, shadows = true) {
     this.scale = scale;
-    const geos = buildFigure(look);
-    for (let i = 0; i < BODY_PART_COUNT; i++) {
-      const mesh = new Mesh(geos[i], PAINT);
+    const paint = paintOf(look);
+
+    // the body: one skin over the skeleton's bones
+    for (let i = 0; i < BODY_PART_COUNT; i++) this.bones.push(new Bone());
+    this.body = new SkinnedMesh(bodyGeometry(paint), HERO);
+    this.body.bind(new Skeleton(this.bones, restInverses().slice(0, BODY_PART_COUNT)), new Matrix4());
+    this.body.matrixAutoUpdate = false;
+    this.body.castShadow = shadows;
+    // the skin moves with the bones, so the mesh's own bounds are kept by hand (see solve)
+    this.body.boundingSphere = this.bounds;
+    this.group.add(this.body);
+
+    const piece = (geometry: BufferGeometry, part: number): void => {
+      const mesh = new Mesh(geometry, HERO);
       mesh.matrixAutoUpdate = false;
       mesh.castShadow = shadows;
+      this.rigid.push({ mesh, part });
+      this.group.add(mesh);
+    };
+    piece(headGeometry(paint, headStyleOf(look)), P.Head);
+    piece(eyeGeometry(), P.Head);
+    piece(handGeometry(paint, true), P.LArmL);
+    piece(handGeometry(paint, false), P.LArmR);
+    if (look.armor !== undefined) piece(cuirassGeometry(paint), P.Torso);
+
+    const geos = buildFigure(look);
+    for (let i = 0; i < BODY_PART_COUNT; i++) {
+      const mesh = new Mesh(geos[i], HERO);
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = shadows;
+      mesh.visible = worn(mesh.geometry);
       this.meshes.push(mesh);
       this.group.add(mesh);
     }
@@ -83,17 +146,18 @@ export class HeroRig {
     for (const s of this.strands) s.reset();
   }
 
-  /** Replace the geometry of one body part for good. */
+  /** Replace for good what one body part wears. */
   setPart(index: number, geometry: BufferGeometry): void {
     const mesh = this.meshes[index];
     if (!mesh) return;
     mesh.geometry.dispose();
     mesh.geometry = geometry;
+    mesh.visible = worn(geometry);
   }
 
   /**
-   * Put a different geometry on a body part and hand back the one it wore, which
-   * the caller keeps (the diadem falls on the seventeenth day, and is worn again
+   * Put something else on a body part and hand back what it wore, which the
+   * caller keeps (the diadem falls on the seventeenth day, and is worn again
    * when an earlier day is replayed).
    */
   swapPart(index: number, geometry: BufferGeometry): BufferGeometry | null {
@@ -101,6 +165,7 @@ export class HeroRig {
     if (!mesh) return null;
     const old = mesh.geometry;
     mesh.geometry = geometry;
+    mesh.visible = worn(geometry);
     return old;
   }
 
@@ -118,14 +183,22 @@ export class HeroRig {
     this.yaw = yaw;
   }
 
-  /** Turn the current pose into matrices and move the meshes. */
+  /** Turn the current pose into matrices and move the body and all it wears. */
   solve(): void {
     solveSkeleton(this.pose, this.x, this.y, this.z, this.yaw, this.scale, this.m);
     for (let i = 0; i < BODY_PART_COUNT; i++) {
+      this.bones[i]!.matrixWorld.copy(this.m[i]!);
       const mesh = this.meshes[i]!;
       mesh.matrix.copy(this.m[i]!);
       mesh.matrixWorldNeedsUpdate = true;
     }
+    for (const r of this.rigid) {
+      r.mesh.matrix.copy(this.m[r.part]!);
+      r.mesh.matrixWorldNeedsUpdate = true;
+    }
+    const pe = this.m[P.Pelvis]!.elements;
+    this.bounds.center.set(pe[12]!, pe[13]!, pe[14]!);
+    this.bounds.radius = 1.5 * this.scale;
     for (const a of this.attachments) {
       a.obj.matrix.multiplyMatrices(this.m[a.part]!, a.local);
       a.obj.matrixWorldNeedsUpdate = true;
@@ -144,6 +217,11 @@ export class HeroRig {
   get visible(): boolean {
     return this.group.visible;
   }
+}
+
+/** Whether a part's geometry holds anything to draw. */
+function worn(geometry: BufferGeometry): boolean {
+  return (geometry.getAttribute('position')?.count ?? 0) > 0;
 }
 
 /** The hair and cloth that swing on a figure of this look. */

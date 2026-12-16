@@ -681,6 +681,23 @@ em {
   cursor: pointer;
 }
 
+/* With a mouse on a wide screen the hero stands large, left of the middle: the words go beside him, not across him. */
+@media (min-width: 1000px) and (hover: hover) and (pointer: fine) {
+  .say {
+    left: 76%;
+    bottom: calc(214px + var(--safe-b));
+    width: min(520px, 40vw);
+  }
+  .hint {
+    left: 76%;
+    max-width: min(520px, 40vw);
+  }
+  .prompt {
+    left: 76%;
+    top: auto;
+    bottom: calc(340px + var(--safe-b));
+  }
+}
 .toasts {
   position: absolute;
   top: 23%;

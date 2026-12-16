@@ -290,7 +290,7 @@ export class Sky {
     this.hemi.groundColor.copy(this.cGround);
     this.hemi.intensity = c.ambient;
     this.bounce.color.copy(this.cSun).lerp(this.cGround, 0.35);
-    this.bounce.intensity = c.sunIntensity * 0.32;
+    this.bounce.intensity = c.sunIntensity * 0.4;
   }
 
   /** Keep the dome and the shadow frustum centred on the action. */

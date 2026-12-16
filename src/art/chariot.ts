@@ -17,6 +17,11 @@ export const FLOOR_Y = 0.83;
 export const DRIVER_SEAT = { x: 0, y: 0.8, z: 0.42 } as const;
 /** Where the warrior stands. */
 export const WARRIOR_STAND = { x: 0, y: FLOOR_Y, z: -0.38 } as const;
+/**
+ * Where the standard is stepped: at the front of the car, ahead of the charioteer, so that the staff
+ * never stands between the warrior and the eye that follows him.
+ */
+const STANDARD_Z = 1.02;
 /** Distance from the axle to the horses' body centres. */
 export const TEAM_Z = 3.15;
 
@@ -110,9 +115,9 @@ function bodyGeometry(style: ChariotStyle): BufferGeometry {
   parts.push(ball(0.07, trim, { t: [-span / 2, 1.5, TEAM_Z + 0.4] }, 0));
   parts.push(cyl(0.04, 0.04, 0.34, PAL.wood, { t: [0, 1.4, TEAM_Z + 0.34], r: [0.5, 0, 0] }, 5));
   // the standard
-  parts.push(cyl(0.035, 0.05, 3.9, PAL.woodDark, { t: [0, FLOOR_Y + 1.95, -0.8] }, 6));
-  parts.push(ball(0.08, trim, { t: [0, FLOOR_Y + 3.95, -0.8] }, 0));
-  parts.push(cone(0.05, 0.2, trim, { t: [0, FLOOR_Y + 4.1, -0.8] }, 5));
+  parts.push(cyl(0.035, 0.05, 3.9, PAL.woodDark, { t: [0, FLOOR_Y + 1.95, STANDARD_Z] }, 6));
+  parts.push(ball(0.08, trim, { t: [0, FLOOR_Y + 3.95, STANDARD_Z] }, 0));
+  parts.push(cone(0.05, 0.2, trim, { t: [0, FLOOR_Y + 4.1, STANDARD_Z] }, 5));
   if (style.parasol) {
     parts.push(cyl(0.02, 0.02, 2.3, PAL.gold, { t: [0, FLOOR_Y + 1.15, -0.1] }, 5));
     parts.push(cone(0.95, 0.32, PAL.white, { t: [0, FLOOR_Y + 2.4, -0.1] }, 10));
@@ -179,7 +184,7 @@ export function buildChariot(style: ChariotStyle, shadows: boolean): ChariotMode
   wheelR.castShadow = shadows;
   group.add(wheelL, wheelR);
   const flag = flagMesh(style.emblem, 1.05, 1.44);
-  flag.position.set(0, FLOOR_Y + 3.1, -0.8);
+  flag.position.set(0, FLOOR_Y + 3.1, STANDARD_Z);
   flag.castShadow = shadows;
   group.add(flag);
   const teamX = style.team === 4 ? [-1.5, -0.5, 0.5, 1.5] : [-0.5, 0.5];
