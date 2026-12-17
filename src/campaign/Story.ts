@@ -16,7 +16,7 @@ import type { TintId } from '../art/soldiers';
 import type { MusicMood } from '../audio/Audio';
 import type { Game, Rules } from '../core/Game';
 import type { GameEvents } from '../core/gameEvents';
-import { clamp, clamp01 } from '../core/math';
+import { clamp01 } from '../core/math';
 import { Chariot, type ChariotOpts } from '../entities/Chariot';
 import { Elephant, type ElephantOpts } from '../entities/Elephant';
 import { Mark, Standard, type MarkKind } from '../entities/Fixtures';
@@ -218,7 +218,8 @@ export class Story {
   *say(who: string, text: string, seconds?: number): Script {
     this.barkT = 0;
     this.game.hud.say(who, text);
-    const hold = seconds ?? clamp(1.5 + text.length * 0.055, 2.6, 9);
+    // every line stays three seconds on the screen (Hud.flash), and the story waits as long, unless told otherwise
+    const hold = seconds ?? 3;
     let t = 0;
     while (t < hold) {
       t += yield;

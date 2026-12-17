@@ -52,7 +52,7 @@ export class Hud {
   private readonly objText: HTMLElement;
   private readonly objDetail: HTMLElement;
   private readonly hint: HTMLElement;
-  private hintOut = 0;
+  private readonly outTimers = new Map<HTMLElement, number[]>();
   private readonly hpFill: HTMLElement;
   private readonly hpBar: HTMLElement;
   private readonly tejasFill: HTMLElement;
@@ -244,9 +244,28 @@ export class Hud {
 
   // --- objective --------------------------------------------------------------
 
+  /** Show a box for three seconds, then fade it and take it off the field. */
+  private flash(box: HTMLElement): void {
+    this.unflash(box);
+    box.classList.remove('fade', 'gone');
+    this.outTimers.set(box, [
+      window.setTimeout(() => box.classList.add('fade'), 3000),
+      window.setTimeout(() => box.classList.add('gone'), 3400),
+    ]);
+  }
+
+  private unflash(box: HTMLElement): void {
+    for (const t of this.outTimers.get(box) ?? []) window.clearTimeout(t);
+    this.outTimers.delete(box);
+  }
+
   setObjective(text: string | null, detail = ''): void {
     this.objective.classList.toggle('hidden', !text);
-    if (!text) return;
+    if (!text) {
+      this.unflash(this.objective);
+      delete this.objText.dataset.raw;
+      return;
+    }
     if (this.objText.dataset.raw !== text) {
       this.objText.dataset.raw = text;
       setRich(this.objText, text);
@@ -254,6 +273,7 @@ export class Hud {
       this.objective.classList.remove('fresh');
       void this.objective.offsetWidth;
       this.objective.classList.add('fresh');
+      this.flash(this.objective);
     }
     this.setDetail(detail);
   }
@@ -263,22 +283,18 @@ export class Hud {
   }
 
   setHint(text: string | null): void {
-    window.clearTimeout(this.hintOut);
     if (!text) {
+      this.unflash(this.hint);
       this.hint.classList.add('hidden');
       delete this.hint.dataset.raw;
       return;
     }
-    // a stage may set the same tip again; once shown (and, on a phone, timed out) it stays as it is
+    // a stage may set the same tip again; once shown and gone it stays gone
     if (this.hint.dataset.raw === text) return;
     this.hint.dataset.raw = text;
     setRich(this.hint, text);
-    this.hint.classList.remove('hidden', 'fade');
-    // a tip covers the field, so it shows for three seconds, fades, and leaves the view clear
-    this.hintOut = window.setTimeout(() => {
-      this.hint.classList.add('fade');
-      this.hintOut = window.setTimeout(() => this.hint.classList.add('hidden'), 400);
-    }, 3000);
+    this.hint.classList.remove('hidden');
+    this.flash(this.hint);
   }
 
   toast(text: string): void {
@@ -301,9 +317,11 @@ export class Hud {
     this.sayBox.classList.remove('fresh');
     void this.sayBox.offsetWidth;
     this.sayBox.classList.add('fresh');
+    this.flash(this.sayBox);
   }
 
   clearSay(): void {
+    this.unflash(this.sayBox);
     this.sayBox.classList.add('hidden');
   }
 

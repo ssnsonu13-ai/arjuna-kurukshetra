@@ -564,18 +564,24 @@ async function desktop(browser, base) {
     g.noProblems();
   });
 
-  await check('desktop: a tip shows, then fades and is gone after three seconds', async () => {
-    await g.manual(true);
-    await g.start(0, 0);
-    const tip = () => g.page.$eval('.hint', (n) => ({ hidden: n.classList.contains('hidden'), opacity: getComputedStyle(n).opacity }));
-    await g.page.evaluate(() => window.__gandiva.game.hud.setHint('A tip for the test.'));
-    const shown = await tip();
-    assert(!shown.hidden && shown.opacity === '1', `the tip did not show: ${JSON.stringify(shown)}`);
+  await check('desktop: a tip, a line of speech and an objective show, then fade and are gone after three seconds', async () => {
+    // on the title screen nothing else talks, so the HUD is put up alone and given one of each
+    const shown = (sel) => g.page.locator(sel).isVisible();
+    await g.page.evaluate(() => {
+      const hud = window.__gandiva.game.hud;
+      hud.show(true);
+      hud.setHint('A tip for the test.');
+      hud.say('Krishna', 'A line for the test.');
+      hud.setObjective('An objective for the test.');
+    });
+    for (const sel of ['.hint', '.say', '.objective']) assert(await shown(sel), `${sel} did not show`);
     await g.page.waitForTimeout(3700);
-    const after = await tip();
-    assert(after.hidden, 'the tip is still on the screen after three seconds');
-    await g.manual(false);
-    await g.page.evaluate(() => window.__gandiva.game.toTitle());
+    for (const sel of ['.hint', '.say', '.objective']) assert(!(await shown(sel)), `${sel} is still on the screen after three seconds`);
+    await g.page.evaluate(() => {
+      const hud = window.__gandiva.game.hud;
+      hud.reset();
+      hud.show(false);
+    });
     g.noProblems();
   });
 
@@ -816,7 +822,10 @@ async function phone(browser, base) {
   });
 
   await check('phone: a tip shows for a moment and is gone after three seconds', async () => {
-    const tip = () => g.page.$eval('.hint', (n) => ({ raw: n.dataset.raw ?? '', hidden: n.classList.contains('hidden') }));
+    const tip = async () => ({
+      raw: await g.page.$eval('.hint', (n) => n.dataset.raw ?? ''),
+      hidden: !(await g.page.locator('.hint').isVisible()),
+    });
     await g.page.waitForTimeout(3700);
     const after = await tip();
     assert(after.raw !== '', 'no tip was given at the start of play');

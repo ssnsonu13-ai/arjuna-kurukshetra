@@ -215,13 +215,27 @@ em {
   font-size: 14.5px;
   text-align: center;
   color: var(--bone);
+}
+/* a line, a tip or an objective shows for three seconds, fades, and leaves the field clear */
+.hint,
+.say,
+.objective {
   transition: opacity 0.4s ease;
 }
-.hint.fade {
+.hint.fade,
+.say.fade,
+.objective.fade {
   opacity: 0;
 }
+.hint.gone,
+.say.gone,
+.objective.gone {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
-  .hint {
+  .hint,
+  .say,
+  .objective {
     transition: none;
   }
 }
