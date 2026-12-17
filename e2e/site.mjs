@@ -1010,7 +1010,7 @@ async function once(browser, base) {
     for (const damaged of ['{not json', '[]', JSON.stringify({ ...midway, v: 2 })]) {
       g = await open(browser, base, { ...PHONE, before: stored(damaged) });
       seen = await read(g.page);
-      assert(seen.button === 'Play now' && seen.terms === 'Free. Nothing to install.' && seen.best.every((b) => b === null), `a save that reads ${damaged.slice(0, 20)}: ${JSON.stringify(seen)}`);
+      assert(seen.button === 'Play now' && seen.terms === 'Free. Sign in with an email to play.' && seen.best.every((b) => b === null), `a save that reads ${damaged.slice(0, 20)}: ${JSON.stringify(seen)}`);
       g.noProblems();
       await g.context.close();
     }
@@ -1257,10 +1257,22 @@ async function once(browser, base) {
     assert((await g.page.title()) === GAME_TITLE, `the page that opened is titled ${JSON.stringify(await g.page.title())}`);
     // The game draws with WebGL. A test browser that has none must be told so plainly; any other must reach the menu.
     await g.page.waitForFunction(
-      () => document.querySelectorAll('nav.menu button').length > 0 || /needs WebGL/.test(document.body.innerText),
+      () =>
+        document.querySelectorAll('nav.menu button').length > 0 ||
+        /needs WebGL/.test(document.body.innerText) ||
+        getComputedStyle(document.getElementById('gate') ?? document.body).display === 'flex',
       null,
       { timeout: 90000 },
     );
+    // with sign-in on, the game waits behind the sign-in screen, which e2e/gate.mjs checks in full
+    if (await g.page.evaluate(() => document.documentElement.dataset.login === 'on')) {
+      assert(await g.page.locator('#gate button[name=signin]').isVisible(), 'sign-in is on, but no sign-in screen shows');
+      note('sign-in is on: the sign-in screen opened in place of the title menu');
+      await g.shot('game');
+      g.noProblems();
+      await g.context.close();
+      return;
+    }
     const menu = await g.page.evaluate(() => [...document.querySelectorAll('nav.menu button')].map((b) => b.textContent));
     const noGl = menu.length === 0;
     if (CHROMIUM) assert(!noGl, 'the game said it needs WebGL');

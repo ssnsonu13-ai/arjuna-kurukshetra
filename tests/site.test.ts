@@ -14,7 +14,7 @@ import { SAVE_KEY, completeChapter, defaultSave, hasProgress, sanitizeSave, type
 const scripts = [...page.matchAll(/<script data-reads="save">([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
 
 const PLAY = 'Play now';
-const TERMS = 'Free. Nothing to install.';
+const TERMS = 'Free. Sign in with an email to play.';
 
 interface Shown {
   button: string;

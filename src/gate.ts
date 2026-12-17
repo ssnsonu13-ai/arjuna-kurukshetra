@@ -8,8 +8,8 @@ function startGame(): void {
   void import('./main');
 }
 
-// Login is on only in the published build, and only once the web settings are filled in.
-const loginOn = import.meta.env.VITE_REQUIRE_LOGIN === '1' && firebaseConfig.apiKey !== '' && firebaseConfig.appId !== '';
+// Login is on only in the published build (the publish workflow sets VITE_REQUIRE_LOGIN).
+const loginOn = import.meta.env.VITE_REQUIRE_LOGIN === '1' && firebaseConfig.apiKey !== '';
 
 // read by the check of the published site, which cannot play past the sign-in screen
 document.documentElement.dataset.login = loginOn ? 'on' : 'off';
