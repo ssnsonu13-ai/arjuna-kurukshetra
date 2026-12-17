@@ -273,9 +273,12 @@ export class Hud {
     if (this.hint.dataset.raw === text) return;
     this.hint.dataset.raw = text;
     setRich(this.hint, text);
-    this.hint.classList.remove('hidden');
-    // on a phone the tip covers the field, so it shows for a moment and then leaves the view clear
-    if (this.game.input.touch) this.hintOut = window.setTimeout(() => this.hint.classList.add('hidden'), 3000);
+    this.hint.classList.remove('hidden', 'fade');
+    // a tip covers the field, so it shows for three seconds, fades, and leaves the view clear
+    this.hintOut = window.setTimeout(() => {
+      this.hint.classList.add('fade');
+      this.hintOut = window.setTimeout(() => this.hint.classList.add('hidden'), 400);
+    }, 3000);
   }
 
   toast(text: string): void {

@@ -564,6 +564,21 @@ async function desktop(browser, base) {
     g.noProblems();
   });
 
+  await check('desktop: a tip shows, then fades and is gone after three seconds', async () => {
+    await g.manual(true);
+    await g.start(0, 0);
+    const tip = () => g.page.$eval('.hint', (n) => ({ hidden: n.classList.contains('hidden'), opacity: getComputedStyle(n).opacity }));
+    await g.page.evaluate(() => window.__gandiva.game.hud.setHint('A tip for the test.'));
+    const shown = await tip();
+    assert(!shown.hidden && shown.opacity === '1', `the tip did not show: ${JSON.stringify(shown)}`);
+    await g.page.waitForTimeout(3700);
+    const after = await tip();
+    assert(after.hidden, 'the tip is still on the screen after three seconds');
+    await g.manual(false);
+    await g.page.evaluate(() => window.__gandiva.game.toTitle());
+    g.noProblems();
+  });
+
   await check('desktop: a fall brings counsel from the Gita, and Arise puts Arjuna back', async () => {
     await g.manual(true);
     await g.start(1, 0);
@@ -802,7 +817,7 @@ async function phone(browser, base) {
 
   await check('phone: a tip shows for a moment and is gone after three seconds', async () => {
     const tip = () => g.page.$eval('.hint', (n) => ({ raw: n.dataset.raw ?? '', hidden: n.classList.contains('hidden') }));
-    await g.page.waitForTimeout(3300);
+    await g.page.waitForTimeout(3700);
     const after = await tip();
     assert(after.raw !== '', 'no tip was given at the start of play');
     assert(after.hidden, `the tip "${after.raw.slice(0, 40)}" is still on the screen after three seconds`);
