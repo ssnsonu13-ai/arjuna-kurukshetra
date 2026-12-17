@@ -83,9 +83,10 @@ async function showGate(): Promise<void> {
 
   onAuthStateChanged(auth, (user) => {
     if (!user) { gate.style.display = 'flex'; return; }
-    const entry = { uid: user.uid, email: user.email, at: fs.serverTimestamp(), device: navigator.userAgent };
+    const platform = window.matchMedia('(pointer: coarse)').matches ? 'mobile' : 'web';
+    const entry = { uid: user.uid, email: user.email, at: fs.serverTimestamp(), platform, device: navigator.userAgent };
     Promise.all([
-      fs.setDoc(fs.doc(db, 'users', user.uid), { email: user.email, lastLogin: fs.serverTimestamp() }, { merge: true }),
+      fs.setDoc(fs.doc(db, 'users', user.uid), { email: user.email, lastLogin: fs.serverTimestamp(), lastPlatform: platform }, { merge: true }),
       fs.addDoc(fs.collection(db, 'logins'), entry),
     ]).catch(() => { /* a failed log entry must not stop play */ });
     startGame();
