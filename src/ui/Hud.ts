@@ -278,6 +278,13 @@ export class Hud {
     this.setDetail(detail);
   }
 
+  /** The objective in play, for the pause menu: on the field it shows only for a moment. */
+  currentObjective(): { text: string; detail: string } | null {
+    const text = this.objText.dataset.raw;
+    if (!text || this.objective.classList.contains('hidden')) return null;
+    return { text, detail: this.objDetail.textContent ?? '' };
+  }
+
   setDetail(detail: string): void {
     if (this.objDetail.textContent !== detail) this.objDetail.textContent = detail;
   }

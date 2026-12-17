@@ -559,6 +559,11 @@ async function desktop(browser, base) {
     note(`Arjuna answered to the controls after ${t.toFixed(1)} s of game time`);
     assert(await inHand(), 'the opening never handed over to the player');
     assert(t <= 6, `the opening held a clicking player for ${t.toFixed(1)} s`);
+    // the objective leaves the field after three seconds, so the pause menu keeps it to hand
+    await g.page.evaluate(() => window.__gandiva.game.pause());
+    const kept = await g.page.locator('.pause-obj-text').textContent({ timeout: 5000 }).catch(() => '');
+    assert(/Walk/.test(kept), `the pause menu shows the objective as ${JSON.stringify(kept)}`);
+    await g.page.evaluate(() => window.__gandiva.game.resume());
     await g.manual(false);
     await g.page.evaluate(() => window.__gandiva.game.toTitle());
     g.noProblems();

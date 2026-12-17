@@ -236,6 +236,13 @@ export class Menus {
     const s = this.begin('pause', 'panel');
     el('div', 'kicker', g.chapterLabel, s);
     el('h2', '', 'Paused', s);
+    const objective = g.hud.currentObjective();
+    if (objective) {
+      const box = el('div', 'pause-objective', '', s);
+      el('h3', '', 'Objective', box);
+      setRich(el('p', 'pause-obj-text', '', box), objective.text);
+      if (objective.detail) el('p', 'pause-obj-detail', objective.detail, box);
+    }
     const nav = el('nav', 'menu', '', s);
     this.button(nav, 'Resume', () => g.resume(), true);
     this.button(nav, 'Restart from the last checkpoint', () => g.restartStage());
