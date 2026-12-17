@@ -800,6 +800,15 @@ async function phone(browser, base) {
     g.noProblems();
   });
 
+  await check('phone: a tip shows for a moment and is gone after three seconds', async () => {
+    const tip = () => g.page.$eval('.hint', (n) => ({ raw: n.dataset.raw ?? '', hidden: n.classList.contains('hidden') }));
+    await g.page.waitForTimeout(3300);
+    const after = await tip();
+    assert(after.raw !== '', 'no tip was given at the start of play');
+    assert(after.hidden, `the tip "${after.raw.slice(0, 40)}" is still on the screen after three seconds`);
+    g.noProblems();
+  });
+
   await check('phone: the first chapter plays through on a touch screen', async () => {
     const seconds = await playChapter(g, 0);
     const s = await g.snap();

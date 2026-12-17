@@ -52,6 +52,7 @@ export class Hud {
   private readonly objText: HTMLElement;
   private readonly objDetail: HTMLElement;
   private readonly hint: HTMLElement;
+  private hintOut = 0;
   private readonly hpFill: HTMLElement;
   private readonly hpBar: HTMLElement;
   private readonly tejasFill: HTMLElement;
@@ -262,11 +263,19 @@ export class Hud {
   }
 
   setHint(text: string | null): void {
-    this.hint.classList.toggle('hidden', !text);
-    if (text && this.hint.dataset.raw !== text) {
-      this.hint.dataset.raw = text;
-      setRich(this.hint, text);
+    window.clearTimeout(this.hintOut);
+    if (!text) {
+      this.hint.classList.add('hidden');
+      delete this.hint.dataset.raw;
+      return;
     }
+    // a stage may set the same tip again; once shown (and, on a phone, timed out) it stays as it is
+    if (this.hint.dataset.raw === text) return;
+    this.hint.dataset.raw = text;
+    setRich(this.hint, text);
+    this.hint.classList.remove('hidden');
+    // on a phone the tip covers the field, so it shows for a moment and then leaves the view clear
+    if (this.game.input.touch) this.hintOut = window.setTimeout(() => this.hint.classList.add('hidden'), 3000);
   }
 
   toast(text: string): void {

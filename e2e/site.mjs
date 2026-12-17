@@ -1010,7 +1010,7 @@ async function once(browser, base) {
     for (const damaged of ['{not json', '[]', JSON.stringify({ ...midway, v: 2 })]) {
       g = await open(browser, base, { ...PHONE, before: stored(damaged) });
       seen = await read(g.page);
-      assert(seen.button === 'Play now' && seen.terms === 'Free. Nothing to install, no account.' && seen.best.every((b) => b === null), `a save that reads ${damaged.slice(0, 20)}: ${JSON.stringify(seen)}`);
+      assert(seen.button === 'Play now' && seen.terms === 'Free. Nothing to install.' && seen.best.every((b) => b === null), `a save that reads ${damaged.slice(0, 20)}: ${JSON.stringify(seen)}`);
       g.noProblems();
       await g.context.close();
     }

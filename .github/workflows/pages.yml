@@ -31,6 +31,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # sign-in before play; it stays off while src/firebase-config.ts has no apiKey and appId
+          VITE_REQUIRE_LOGIN: '1'
       # the fingerprint of the home page, so the last job can tell when the new pages are being served
       - id: stamp
         run: echo "home=$(sha256sum dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -93,9 +96,16 @@ jobs:
         run: npm run e2e:site
         env:
           BASE_URL: ${{ env.SITE }}
-      # the two tests look at different pages: a failure of the first is no reason to leave the second unrun
-      - name: The published game, played through in a browser
+      - name: The sign-in screen, if sign-in is on
+        id: gate
         if: ${{ !cancelled() && steps.served.outcome == 'success' }}
+        run: node e2e/gate.mjs
+        env:
+          BASE_URL: ${{ env.SITE }}
+      # the two tests look at different pages: a failure of the first is no reason to leave the second unrun
+      # with sign-in on, the game cannot be played without an account, so only the sign-in screen is checked
+      - name: The published game, played through in a browser
+        if: ${{ !cancelled() && steps.served.outcome == 'success' && steps.gate.outputs.login != 'on' }}
         run: npm run e2e
         env:
           BASE_URL: ${{ env.SITE }}
