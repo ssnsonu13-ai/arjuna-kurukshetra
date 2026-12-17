@@ -2,6 +2,7 @@
  * The hub. Owns the renderer, the world and every system, runs the frame, and
  * moves between the title, the play, the pause and the outcome screens.
  */
+import { count } from './count';
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { HorseRenderer } from '../art/horse';
 import { Birds } from '../world/Birds';
@@ -360,6 +361,7 @@ export class Game {
     this.balance.archerError = BASE_ARCHER_ERROR;
     this.campaign.start(chapter, stage);
     this.checkpoint(this.campaign.chapter, this.campaign.stage);
+    count(`chapter-${this.campaign.chapter + 1}-${stage === 0 ? 'started' : 'resumed'}`);
     this.enterPlay();
   }
 
@@ -485,6 +487,7 @@ export class Game {
     const acc = accuracy(s.hits, s.shots);
     const records = this.save.records;
     this.save = completeChapter(this.save, index, Math.round(s.seconds), acc);
+    if (!cheated) count(`chapter-${index + 1}-finished`);
     // a chapter won by the cheat sets no best time
     if (cheated) this.save.records = records;
     this.persist();

@@ -156,6 +156,27 @@
         }
       }
     </style>
+    <script>
+      // Visit counts for the dashboard at gandiva.goatcounter.com: no cookies, nothing that names a person.
+      // Only the published site counts; a copy run on a computer and the browser tests (webdriver) do not.
+      (function () {
+        var on = location.hostname === 'ssnsonu13-ai.github.io' && !navigator.webdriver;
+        var device = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'mobile' : 'web';
+        function send(path, title, event) {
+          if (!on) return;
+          var url = 'https://gandiva.goatcounter.com/count?p=' + encodeURIComponent(path) + '&t=' + encodeURIComponent(title) +
+            '&e=' + (event ? 'true' : 'false') + '&r=' + encodeURIComponent(event ? '' : document.referrer) +
+            '&s=' + [screen.width, screen.height, window.devicePixelRatio || 1].join(',') + '&rnd=' + Math.random().toString(36).slice(2);
+          try {
+            if (!(navigator.sendBeacon && navigator.sendBeacon(url))) new Image().src = url;
+          } catch (e) {}
+        }
+        window.gandivaCount = function (name) {
+          send(name + '-' + device, name.replace(/-/g, ' ') + ' (' + device + ')', true);
+        };
+        send(location.pathname.replace(/^\/arjuna-kurukshetra/, '') || '/', document.title, false);
+      })();
+    </script>
   </head>
   <body class="booting">
     <canvas id="game" tabindex="0" aria-label="GANDIVA: the game view"></canvas>
