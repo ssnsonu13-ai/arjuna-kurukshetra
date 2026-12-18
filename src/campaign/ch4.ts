@@ -339,7 +339,7 @@ function* lake(s: Story): Script {
         const hz = lz + Math.cos(a) * 9.4;
         const hy = heightAt(hx, hz);
         const yaw = Math.atan2(lx - hx, lz - hz);
-        game.horses.add(hx, hy, hz, yaw, i * 1.7, 0, HORSE_COLORS.white, 1, 0.16);
+        game.horses.add(hx, hy, hz, yaw, i * 1.7, 0, HORSE_COLORS.white, 1, 0.16, i * 4.1);
         game.blobs.add(hx, hy, hz, 0.95, 1.7, yaw);
       }
     }),

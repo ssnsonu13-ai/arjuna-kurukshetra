@@ -207,7 +207,8 @@ src/
   campaign/      Story (the script language), Campaign (stages and checkpoints), ch1 to ch5, verses, codex, the title scene
   ui/            HUD, menus, touch controls
   audio/         the synthesiser
-  dev/           two pages that exist only in development: a model gallery (/play/?gallery) and the cast sheet (/play/?cast)
+  dev/           three pages that exist only in development: a model gallery (/play/?gallery), the cast sheet (/play/?cast)
+                 and a motion bench (/play/?motion) that films the moving models frame by frame
 tests/           unit tests of the rules
 e2e/             two browser tests, of the built game and of the built site, and the small server they use
 scripts/         the check of quotations against their sources, and the maker of the home page's Sanskrit font

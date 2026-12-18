@@ -7,42 +7,62 @@ import type { Pose } from './skeleton';
 
 export type Carry = 'none' | 'sword' | 'spear' | 'bow';
 
-/** Standing at ease, breathing. */
+/**
+ * Standing at ease, breathing. `t` should carry a per-figure offset: it also
+ * decides each man's habits, so that no two stand alike.
+ */
 export function poseIdle(p: Pose, t: number, carry: Carry = 'none'): void {
   const breath = Math.sin(t * 1.7);
   // weight drifts from foot to foot, and the gaze wanders over the field
   const shift = Math.sin(t * 0.55) * 0.6 + Math.sin(t * 0.23 + 1.1) * 0.4;
+  // now and then a man rolls his shoulders, shifts his grip or glances behind him
+  const fidget = Math.max(0, Math.sin(t * 0.29 + 0.7)) ** 12;
+  const glance = Math.max(0, Math.sin(t * 0.17 + 2.1)) ** 8;
   p.roll = shift * 0.025;
-  p.torsoRoll = -shift * 0.03;
+  p.torsoRoll = -shift * 0.03 + 0.05 * fidget * Math.sin(t * 6);
   p.lHip = 0.04 + shift * 0.03;
   p.rHip = 0.04 - shift * 0.03;
   p.lKnee = 0.06 + Math.max(0, -shift) * 0.1;
   p.rKnee = 0.06 + Math.max(0, shift) * 0.1;
-  p.headYaw = Math.sin(t * 0.31 + 0.4) * 0.22 + Math.sin(t * 0.77) * 0.05;
-  p.torsoPitch = 0.03 + breath * 0.012;
-  p.headPitch = -0.02 - breath * 0.01;
-  p.lAbd = 0.1;
-  p.rAbd = 0.1;
+  p.lHipAbd = 0.05 + Math.max(0, -shift) * 0.04;
+  p.rHipAbd = 0.05 + Math.max(0, shift) * 0.04;
+  p.headYaw = Math.sin(t * 0.31 + 0.4) * 0.22 + Math.sin(t * 0.77) * 0.05 + glance * 0.75;
+  p.torsoYaw = glance * 0.22;
+  p.torsoPitch = 0.03 + breath * 0.014;
+  p.headPitch = -0.02 - breath * 0.01 + 0.08 * fidget * Math.sin(t * 3.3);
+  p.lAbd = 0.1 + breath * 0.012;
+  p.rAbd = 0.1 + breath * 0.012;
   p.lElbow = 0.18 + breath * 0.02;
   p.rElbow = 0.18 + breath * 0.02;
-  p.lHipAbd = 0.05;
-  p.rHipAbd = 0.05;
   applyCarry(p, carry, 0);
+  p.rFlex += 0.22 * fidget;
+  p.rElbow += 0.3 * fidget;
+  p.lFlex += 0.05 * Math.sin(t * 0.41);
 }
 
-/** Guard stance for a soldier facing a foe. */
+/** Guard stance for a soldier facing a foe: light on his feet, feinting, never still. */
 export function poseGuard(p: Pose, t: number, carry: Carry): void {
   const sway = Math.sin(t * 2.6);
-  p.y = -0.05;
-  p.lean = 0.1;
-  p.lHip = 0.3;
-  p.lKnee = 0.35;
-  p.rHip = -0.22;
-  p.rKnee = 0.25;
-  p.torsoYaw = 0.25 + sway * 0.04;
-  p.torsoPitch = 0.06;
+  const bounce = Math.abs(Math.sin(t * 4.1));
+  const step = Math.sin(t * 1.15);
+  const feint = Math.max(0, Math.sin(t * 1.9 + 0.5)) ** 5;
+  p.y = -0.06 + 0.022 * bounce;
+  p.lean = 0.1 + 0.05 * feint;
+  p.lHip = 0.3 + 0.08 * step;
+  p.lKnee = 0.36 + 0.06 * (1 - bounce) - 0.05 * step;
+  p.rHip = -0.22 + 0.06 * step;
+  p.rKnee = 0.26 + 0.06 * (1 - bounce) + 0.05 * step;
+  p.lHipAbd = 0.1;
+  p.rHipAbd = 0.1;
+  p.torsoYaw = 0.25 + sway * 0.05 - 0.12 * feint;
+  p.torsoPitch = 0.06 + 0.02 * Math.sin(t * 2.2);
+  p.roll = 0.03 * step;
+  p.headYaw = -0.18 + 0.12 * Math.sin(t * 0.7) + 0.1 * feint;
+  p.headPitch = 0.02;
   applyCarry(p, carry, 1);
-  p.rFlex += sway * 0.05;
+  p.rFlex += sway * 0.05 + 0.3 * feint;
+  p.rElbow -= 0.35 * feint;
+  p.lFlex += 0.06 * Math.sin(t * 1.7);
 }
 
 function applyCarry(p: Pose, carry: Carry, ready: number): void {
@@ -304,40 +324,65 @@ export function poseRide(p: Pose, phase: number, gallop: number): void {
   p.headPitch = -0.15 - 0.15 * gallop;
 }
 
-/** Charioteer on the driving-seat, reins in both hands. */
-export function poseDrive(p: Pose, t: number, urgency: number): void {
+/**
+ * Charioteer on the driving-seat, reins in both hands: the hands work the reins
+ * with the horses' stride, he shakes them out to urge the team on, and he leans
+ * and looks into a turn.
+ * @param turn -1..1, the way and how hard the car is turning (positive to his left)
+ */
+export function poseDrive(p: Pose, t: number, urgency: number, turn = 0): void {
   const b = Math.sin(t * 9) * urgency;
-  p.y = -0.38;
+  const jolt = Math.abs(Math.sin(t * 7.5)) * urgency;
+  const shake = Math.max(0, Math.sin(t * 1.9)) ** 8 * urgency;
+  const calm = 1 - urgency;
+  p.y = -0.38 + 0.025 * jolt;
   p.lHip = 1.35;
   p.rHip = 1.35;
   p.lKnee = 1.45;
   p.rKnee = 1.45;
   p.lHipAbd = 0.14;
   p.rHipAbd = 0.14;
-  p.lean = 0.1 + 0.12 * urgency;
-  p.torsoPitch = 0.05 + 0.03 * b;
-  p.lFlex = 0.95 + 0.08 * b;
-  p.rFlex = 0.95 - 0.08 * b;
-  p.lElbow = 0.75;
-  p.rElbow = 0.75;
-  p.lAbd = 0.08;
+  p.lean = 0.1 + 0.14 * urgency + 0.06 * shake;
+  p.roll = -0.1 * turn;
+  p.torsoPitch = 0.05 + 0.03 * b + 0.04 * shake;
+  p.torsoYaw = 0.12 * turn + 0.03 * calm * Math.sin(t * 0.5);
+  p.torsoRoll = -0.05 * turn + 0.02 * b;
+  // the hands give and take with the horses' heads, and pull on the side of a turn
+  p.lFlex = 0.95 + 0.08 * b + 0.45 * shake + 0.12 * Math.max(0, -turn);
+  p.rFlex = 0.95 - 0.08 * b + 0.45 * shake + 0.12 * Math.max(0, turn);
+  p.lElbow = 0.75 + 0.25 * Math.max(0, turn) - 0.3 * shake;
+  p.rElbow = 0.75 + 0.25 * Math.max(0, -turn) - 0.3 * shake;
+  p.lAbd = 0.08 + 0.04 * calm * Math.sin(t * 1.7);
   p.rAbd = 0.08;
-  p.headPitch = -0.1;
+  p.headPitch = -0.1 - 0.02 * jolt;
+  p.headYaw = 0.35 * turn + 0.12 * calm * Math.sin(t * 0.33);
 }
 
-/** A warrior braced on a moving chariot floor. */
-export function poseChariotStand(p: Pose, t: number, sway: number): void {
+/**
+ * A warrior braced on a moving chariot floor: the knees take the jolts, the
+ * body leans into a turn, and the head stays level.
+ * @param turn -1..1, the way and how hard the car is turning (positive to his left)
+ */
+export function poseChariotStand(p: Pose, t: number, sway: number, turn = 0): void {
   const b = Math.sin(t * 7.5) * sway;
-  p.y = -0.06 - 0.02 * b;
-  p.lHip = 0.3;
-  p.lKnee = 0.4;
-  p.rHip = -0.12;
-  p.rKnee = 0.3;
-  p.lHipAbd = 0.16;
-  p.rHipAbd = 0.16;
-  p.lean = 0.04 + 0.02 * b;
-  p.lAbd = 0.1;
-  p.rAbd = 0.1;
+  const jolt = Math.abs(Math.sin(t * 7.5 + 0.4)) * sway;
+  const drift = Math.sin(t * 1.3) * sway;
+  const breath = Math.sin(t * 1.6);
+  p.y = -0.06 - 0.02 * b - 0.035 * jolt;
+  p.lHip = 0.3 + 0.06 * jolt;
+  p.lKnee = 0.4 + 0.12 * jolt;
+  p.rHip = -0.12 + 0.04 * jolt;
+  p.rKnee = 0.3 + 0.1 * jolt;
+  p.lHipAbd = 0.16 + 0.04 * sway;
+  p.rHipAbd = 0.16 + 0.04 * sway;
+  p.lean = 0.04 + 0.02 * b + 0.03 * sway;
+  p.roll = -0.09 * turn + 0.03 * drift;
+  p.torsoRoll = 0.05 * turn - 0.02 * drift;
+  p.torsoPitch = 0.02 + 0.01 * breath - 0.015 * b;
+  p.headPitch = 0.015 * b - 0.01 * breath;
+  p.headYaw = 0.2 * turn;
+  p.lAbd = 0.1 + 0.06 * jolt;
+  p.rAbd = 0.1 + 0.06 * jolt;
   p.lElbow = 0.3;
   p.rElbow = 0.3;
 }

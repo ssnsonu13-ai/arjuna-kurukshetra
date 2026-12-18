@@ -458,24 +458,38 @@ export function animateElephant(m: ElephantModel, phase: number, stride: number,
     // the knee folds as the foot is carried forward, and is straight when it bears the weight
     m.knees[i]!.rotation.x = bend * Math.max(0, Math.cos(ph)) ** 1.5;
   }
-  m.body.rotation.z = 0.03 * stride * Math.sin(phase);
-  m.body.position.y = 0.05 * stride * Math.abs(Math.sin(phase * 2));
-  m.head.rotation.x = 0.05 * Math.sin(phase * 2) * stride - 0.42 * rage + 0.03 * Math.sin(t * 0.9);
-  m.head.rotation.y = 0.08 * Math.sin(t * 0.6) * (1 - rage);
+  // The weight rolls from one side to the other with each pair of feet, and the
+  // great head rises as the body sinks, so that the whole animal heaves along.
+  const sway = Math.sin(phase);
+  const heave = Math.abs(Math.sin(phase * 2));
+  const still = 1 - Math.min(1, stride * 4);
+  const breath = Math.sin(t * 0.9);
+  m.body.rotation.z = 0.045 * stride * sway + 0.006 * still * Math.sin(t * 0.4);
+  m.body.rotation.x = 0.02 * stride * Math.sin(phase * 2 + 0.8) + 0.006 * breath * still;
+  m.body.position.y = 0.07 * stride * heave + 0.012 * still * breath;
+  m.head.rotation.x = -0.07 * stride * heave + 0.05 * Math.sin(phase * 2) * stride - 0.42 * rage + 0.03 * Math.sin(t * 0.9);
+  m.head.rotation.y = 0.08 * Math.sin(t * 0.6) * (1 - rage) - 0.05 * stride * sway;
+  m.head.rotation.z = -0.03 * stride * sway;
   const n = m.trunk.length;
   const each = 4 / n;
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1);
-    // at rest it hangs and its end curls in; in a rage it is flung up over the head
-    const idle = 0.1 * Math.sin(t * 1.3 + i * 0.6) - 0.05 + 0.34 * u * u;
+    // at rest it hangs and its end curls in, now and then lifting to scent the air;
+    // walking, it swings like a pendulum a beat behind the stride; in a rage it is flung up over the head
+    const scent = Math.max(0, Math.sin(t * 0.37 + 1.3)) ** 6 * still;
+    const swing = 0.1 * stride * Math.sin(phase - 0.9 - u * 1.2);
+    const idle = 0.1 * Math.sin(t * 1.3 + i * 0.6) - 0.05 + 0.34 * u * u - scent * (0.18 + 0.5 * u * u) + swing;
     m.trunk[i]!.rotation.x = (idle * (1 - rage) - (0.75 - u * 0.2) * rage) * each;
-    m.trunk[i]!.rotation.z = 0.06 * Math.sin(t * 0.9 + i * 0.7) * (1 - rage) * each;
+    m.trunk[i]!.rotation.z = (0.06 * Math.sin(t * 0.9 + i * 0.7) + 0.12 * stride * Math.sin(phase * 0.5 - u * 1.4)) * (1 - rage) * each;
   }
-  const flap = 0.2 + 0.26 * Math.sin(t * 2.2) + 0.5 * rage;
+  // Ears fan to cool the blood, in bursts, and beat faster on the march.
+  const fanning = 0.5 + 0.5 * Math.sin(t * 0.27);
+  const beat = Math.sin(t * (2.2 + 1.6 * stride) + 0.4 * Math.sin(t * 0.9));
+  const flap = 0.2 + (0.14 + 0.2 * fanning) * beat + 0.12 * stride * heave + 0.5 * rage;
   m.ears[0]!.rotation.y = flap;
-  m.ears[1]!.rotation.y = -flap;
-  m.tail.rotation.x = 0.2 + 0.18 * Math.sin(t * 1.7);
-  m.tail.rotation.z = 0.25 * Math.sin(t * 1.1);
+  m.ears[1]!.rotation.y = -(0.2 + (0.14 + 0.2 * fanning) * Math.sin(t * (2.2 + 1.6 * stride) + 0.7) + 0.12 * stride * heave + 0.5 * rage);
+  m.tail.rotation.x = 0.2 + 0.18 * Math.sin(t * 1.7) + 0.1 * stride * heave + 0.3 * rage;
+  m.tail.rotation.z = 0.25 * Math.sin(t * 1.1) * (1 - stride * 0.5) + 0.22 * stride * Math.sin(phase + 1.6);
 }
 
 /**

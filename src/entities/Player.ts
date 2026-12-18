@@ -756,7 +756,7 @@ export class Player implements Hittable {
     } else if (this.poseOverride) {
       this.poseOverride(s, t);
     } else if (this.mounted) {
-      poseChariotStand(s, t, clamp01(Math.abs(car?.speed ?? 0) / 12));
+      poseChariotStand(s, t, clamp01(Math.abs(car?.speed ?? 0) / 12), car?.turnLean ?? 0);
       s.lFlex = 0.35;
       s.lElbow = 0.7;
     } else if (this.rollT >= 0) {

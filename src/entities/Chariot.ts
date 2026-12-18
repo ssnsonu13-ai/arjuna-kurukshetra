@@ -148,6 +148,10 @@ export class Chariot implements Actor {
   private readonly horse: Color;
   private readonly crewSkin: Color;
   private phase = Math.random() * 6;
+  /** Fixed for this car, so that each of its horses moves its head in its own time. */
+  private readonly seed = Math.random() * 20;
+  /** -1..1: how hard the car is turning and which way (positive to the left), eased, for the crew to lean into. */
+  turnLean = 0;
   private trampleT = 0;
   private wreckT = 0;
 
@@ -279,6 +283,7 @@ export class Chariot implements Actor {
     if (game.field.resolve(this, 1.5)) this.speed *= Math.exp(-2.5 * dt);
     this.y = heightAt(this.x, this.z) - this.sink;
     this.phase += this.speed * dt * 1.2;
+    this.turnLean = damp(this.turnLean, clamp(this.steer * Math.abs(this.speed) * 0.09, -1, 1), 4, dt);
 
     // wheels and dust
     const spin = (this.speed * dt) / WHEEL_RADIUS;
@@ -476,7 +481,7 @@ export class Chariot implements Actor {
       for (const tx of this.model.teamX) {
         this.local(tx, 0, TEAM_Z, _v);
         const hy = heightAt(_v.x, _v.z);
-        game.horses.add(_v.x, hy, _v.z, this.yaw, this.phase + tx * 0.9, clamp01(fast / 13), this.horse);
+        game.horses.add(_v.x, hy, _v.z, this.yaw, this.phase + tx * 0.9, clamp01(fast / 13), this.horse, 1, 0, this.seed + tx * 3.7);
         game.blobs.add(_v.x, hy, _v.z, 0.95, 1.7, this.yaw);
       }
     }
@@ -490,14 +495,14 @@ export class Chariot implements Actor {
         rig.setPosition(_v.x, _v.y, _v.z, this.yaw);
         const s = rig.scratch.reset();
         if (this.driverPose) this.driverPose(s, t);
-        else poseDrive(s, t, clamp01(fast / 14));
+        else poseDrive(s, t, clamp01(fast / 14), this.turnLean);
         rig.pose.blend(s, 1 - Math.exp(-8 * kdt));
         rig.solve();
       }
     } else if (this.soldierDriver && this.alive) {
       this.local(DRIVER_SEAT.x, DRIVER_SEAT.y, DRIVER_SEAT.z, _v);
       _pose.reset();
-      poseDrive(_pose, t, clamp01(fast / 14));
+      poseDrive(_pose, t, clamp01(fast / 14), this.turnLean);
       solveSkeleton(_pose, _v.x, _v.y, _v.z, this.yaw, 1, _mats);
       game.soldiers.add(_mats, this.tint, this.crewSkin, 0, this.yaw, 1);
     }
@@ -530,7 +535,7 @@ export class Chariot implements Actor {
         }
         rig.setPosition(_v.x, _v.y, _v.z, dampAngle(rig.yaw, face, 10, kdt));
         if (this.warriorPose) this.warriorPose(s, t);
-        else poseChariotStand(s, t, clamp01(fast / 12));
+        else poseChariotStand(s, t, clamp01(fast / 12), this.turnLean);
         rig.pose.copy(s);
         solveArcher(rig, this.warriorBow, this.aimDir, this.aimDraw, this.warriorPose ? 0 : this.aimK);
       }
@@ -544,7 +549,7 @@ export class Chariot implements Actor {
         poseAimBow(_pose, this.aimDraw, Math.asin(clamp(this.aimDir.y, -1, 1)));
         gear |= GEAR.Aiming;
       } else {
-        poseChariotStand(_pose, t, clamp01(fast / 12));
+        poseChariotStand(_pose, t, clamp01(fast / 12), this.turnLean);
         _pose.lFlex = 0.35;
         _pose.lElbow = 0.7;
       }

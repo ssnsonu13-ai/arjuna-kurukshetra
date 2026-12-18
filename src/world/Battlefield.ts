@@ -117,6 +117,51 @@ HOST.onBeforeCompile = (shader) => {
 };
 HOST.customProgramCacheKey = () => 'host-1';
 
+/** The clock the distant hosts move by. */
+const hostTime = { value: 0 };
+
+/**
+ * The same paint, for men and standards that are never still: each man rocks
+ * from foot to foot in his own time, and each standard flies in the wind. It
+ * is done on the graphics card, so the thousands in the hosts cost nothing more.
+ * @param banner the shape is a standard on a staff (the cloth hangs from y 5 to 7.2, out along -z)
+ */
+function livingHost(banner: boolean): typeof HOST {
+  const m = HOST.clone();
+  m.onBeforeCompile = (shader) => {
+    HOST.onBeforeCompile(shader, undefined as never);
+    shader.uniforms.uHostTime = hostTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uHostTime;')
+      .replace(
+        '#include <begin_vertex>',
+        [
+          '#include <begin_vertex>',
+          '#ifdef USE_INSTANCING',
+          '  float hostPh = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.61;',
+          '  float hostH = max(position.y, 0.0);',
+          banner
+            ? [
+                '  float cloth = smoothstep(4.9, 5.2, position.y) * clamp(-position.z / 1.7, 0.0, 1.0);',
+                '  transformed.x += sin(uHostTime * 3.4 + hostPh - position.z * 2.2) * 0.42 * cloth;',
+                '  transformed.z += (sin(uHostTime * 2.1 + hostPh) * 0.5 + 0.5) * 0.18 * cloth;',
+                '  transformed.x += sin(uHostTime * 0.9 + hostPh) * 0.012 * hostH;',
+              ].join('\n')
+            : [
+                '  transformed.x += sin(uHostTime * 1.25 + hostPh) * 0.05 * hostH;',
+                '  transformed.z += sin(uHostTime * 0.8 + hostPh * 1.7) * 0.035 * hostH;',
+                '  transformed.y += abs(sin(uHostTime * 1.7 + hostPh * 2.3)) * 0.02 * hostH;',
+              ].join('\n'),
+          '#endif',
+        ].join('\n'),
+      );
+  };
+  m.customProgramCacheKey = () => (banner ? 'host-banner-1' : 'host-live-1');
+  return m;
+}
+const HOST_LIVE = livingHost(false);
+const HOST_BANNER = livingHost(true);
+
 export class Battlefield {
   readonly ground: Mesh;
   readonly obstacles: Obstacle[] = [];
@@ -364,17 +409,17 @@ export class Battlefield {
     const tint = FACTION_TINT[id];
     // The ranks that face the field are sculpted men; those behind them, mostly hidden, stay simple.
     const frontCap = Math.round(count * (count < 1000 ? 0.12 : 0.22));
-    const front = new InstancedMesh(hostSoldierGeometry(tint), HOST, frontCap);
+    const front = new InstancedMesh(hostSoldierGeometry(tint), HOST_LIVE, frontCap);
     front.name = `host-front-${id}`;
     front.instanceColor = new InstancedBufferAttribute(new Float32Array(frontCap * 3), 3);
-    const soldiers = new InstancedMesh(rankSoldierGeometry(tint), HOST, count);
+    const soldiers = new InstancedMesh(rankSoldierGeometry(tint), HOST_LIVE, count);
     soldiers.name = `host-${id}`;
     soldiers.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
     const bannerCap = Math.ceil(count / 9) + 4;
     let f = 0;
     const banners = new InstancedMesh(
       rankBannerGeometry(tint.armor, id === 'pandava' ? PAL.white : PAL.goldDeep),
-      HOST,
+      HOST_BANNER,
       bannerCap,
     );
     banners.name = `host-banners-${id}`;
@@ -431,8 +476,9 @@ export class Battlefield {
     scene.add(soldiers, banners);
   }
 
-  /** Per-frame scenery motion: the camp standards ripple. */
+  /** Per-frame scenery motion: the camp standards ripple, and the hosts stir and their standards fly. */
   update(t: number, sky?: Color): void {
+    hostTime.value = t;
     this.waterUniforms.uWaterTime.value = t;
     if (sky) this.waterUniforms.uWaterSky.value.copy(sky);
     for (let i = 0; i < this.flags.length; i++) waveFlag(this.flags[i]!, t + i * 1.7, 1);

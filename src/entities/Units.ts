@@ -857,7 +857,7 @@ export class Units {
       game.soldiers.add(_mats, u.tint, u.skin, gear, u.yaw, u.scale);
       if (u.alive || u.deathT < CORPSE_TIME - 1.2) game.blobs.add(u.x, u.y, u.z, u.alive ? 0.55 : 0.8);
       if (rider && u.alive) {
-        game.horses.add(u.x, u.y, u.z, u.yaw, u.phase, clamp01(u.moving / 9.6), u.horse);
+        game.horses.add(u.x, u.y, u.z, u.yaw, u.phase, clamp01(u.moving / 9.6), u.horse, 1, 0, u.seed);
         game.blobs.add(u.x, u.y, u.z, 0.95, 1.7, u.yaw);
       }
     }

@@ -11,7 +11,7 @@ import { clamp01, lerp, smoothstep } from '../core/math';
 import { sculptCoarseness } from './body';
 import { ball, box, cone, cyl, limb, merge } from './geo';
 import { Sculpture, type Sculpted } from './sculpt';
-import { mMove, mRotX } from './skeleton';
+import { mMove, mRotX, mRotY, mRotZ } from './skeleton';
 import { Batch } from './soldiers';
 
 /** Height of the barrel's centre above the ground for a horse of scale 1. */
@@ -108,7 +108,19 @@ function sculptedBody(): BufferGeometry {
     s.ball(0, COAT, [0.16 * x, -0.05, -0.55], [0.17, 0.28, 0.26], 0.06);
     s.ball(0, COAT, [0.17 * x, -0.08, 0.45], [0.14, 0.26, 0.2], 0.06);
   }
-  // neck and head
+  // harness, painted on: breast-band, collar, noseband and brow-band
+  s.paintBox(0, RED, [0, -0.02, 0.36], [0.5, 0.5, 0.04]);
+  s.paintBox(0, GOLD, [0, 0.3, 0.64], [0.5, 0.032, 0.5], 0, [0.72, 0, 0]);
+  return horsePainted(s.carve(0.03 * sculptCoarseness()));
+}
+
+/** Where the neck is hinged to the withers, and the tail to the croup, in body space. */
+const NECK_PIVOT: readonly [number, number, number] = [0, 0.24, 0.5];
+const TAIL_PIVOT: readonly [number, number, number] = [0, 0.2, -0.84];
+
+/** Neck, head and mane, sculpted apart from the barrel so that the head can nod and toss. */
+function sculptedNeck(): BufferGeometry {
+  const s = new Sculpture([new Matrix4()]);
   s.cone(0, COAT, [0, 0.2, 0.55], 0.24, [0, 0.74, 1.0], 0.13, 0.1);
   s.cone(0, COAT, [0, 0.8, 1.02], 0.125, [0, 0.6, 1.38], 0.075, 0.05);
   s.ball(0, COAT, [0, 0.7, 1.08], [0.105, 0.13, 0.13], 0.04);
@@ -118,18 +130,32 @@ function sculptedBody(): BufferGeometry {
     s.ball(0, EYE, [0.1 * x, 0.775, 1.14], 0.026, 0.004);
     s.cutBall(0, [0.042 * x, 0.585, 1.468], 0.016, 0.01);
   }
-  // mane, forelock and tail
+  // the mane in tufts along the crest, and the forelock
   s.cone(0, MANE, [0, 0.37, 0.35], 0.055, [0, 0.86, 0.9], 0.045, 0.02);
+  for (let i = 0; i < 5; i++) {
+    const u = (i + 0.5) / 5;
+    s.ball(0, MANE, [0, 0.38 + 0.46 * u, 0.39 + 0.5 * u], [0.03, 0.05, 0.06], 0.03, [-0.75, 0, 0]);
+  }
   s.ball(0, MANE, [0, 0.87, 1.04], [0.045, 0.05, 0.07], 0.02);
-  s.cone(0, MANE, [0, 0.2, -0.86], 0.065, [0, -0.15, -1.05], 0.055, 0.03);
-  s.cone(0, MANE, [0, -0.15, -1.05], 0.055, [0, -0.62, -1.08], 0.02, 0.02);
-  // harness, painted on: breast-band, collar, noseband and brow-band
-  s.paintBox(0, RED, [0, -0.02, 0.36], [0.5, 0.5, 0.04]);
   s.paintBox(0, GOLD, [0, 0.3, 0.64], [0.5, 0.032, 0.5], 0, [0.72, 0, 0]);
   s.paintBox(0, RED, [0, 0.66, 1.27], [0.3, 0.3, 0.014], 0, [0.5, 0, 0]);
   s.paintBox(0, GOLD, [0, 0.83, 1.1], [0.3, 0.014, 0.1], 0, [0.5, 0, 0]);
   s.paintBall(0, MUZZLE, [0, 0.56, 1.43], 0.07);
-  return horsePainted(s.carve(0.03 * sculptCoarseness()));
+  const g = horsePainted(s.carve(0.026 * sculptCoarseness()));
+  g.translate(-NECK_PIVOT[0], -NECK_PIVOT[1], -NECK_PIVOT[2]);
+  return g;
+}
+
+/** The tail, apart from the body, so that it can swish and stream out behind a gallop. */
+function sculptedTail(): BufferGeometry {
+  const s = new Sculpture([new Matrix4()]);
+  s.cone(0, MANE, [0, 0.2, -0.86], 0.065, [0, -0.15, -1.05], 0.055, 0.03);
+  s.cone(0, MANE, [0, -0.15, -1.05], 0.055, [0, -0.62, -1.08], 0.02, 0.02);
+  s.ball(0, MANE, [0, -0.3, -1.07], [0.06, 0.22, 0.075], 0.04);
+  s.cone(0, MANE, [0, -0.45, -1.08], 0.06, [0, -0.7, -1.1], 0.03, 0.03);
+  const g = horsePainted(s.carve(0.024 * sculptCoarseness()));
+  g.translate(-TAIL_PIVOT[0], -TAIL_PIVOT[1], -TAIL_PIVOT[2]);
+  return g;
 }
 
 function sculptedUpperLeg(): BufferGeometry {
@@ -164,6 +190,7 @@ const GALLOP = [0, 0.7, Math.PI + 0.35, Math.PI + 1.05];
 
 const _body = new Matrix4();
 const _leg = new Matrix4();
+const _part = new Matrix4();
 
 export class HorseRenderer {
   private readonly body: Batch;
@@ -172,8 +199,12 @@ export class HorseRenderer {
   private readonly nearBody: Batch;
   private readonly nearUpper: Batch;
   private readonly nearLower: Batch;
+  private readonly nearNeck: Batch;
+  private readonly nearTail: Batch;
   private eyeX = 0;
   private eyeZ = 0;
+  /** The clock, for the motions a horse makes on its own (a toss of the head, a swish of the tail). */
+  private time = 0;
 
   constructor(scene: Scene, capacity: number) {
     this.body = new Batch(scene, horseBodyGeometry(), capacity, 'horse-body');
@@ -183,21 +214,29 @@ export class HorseRenderer {
     this.nearBody = new Batch(scene, sculptedBody(), near, 'horse-body-near');
     this.nearUpper = new Batch(scene, sculptedUpperLeg(), near * 4, 'horse-upper-leg-near');
     this.nearLower = new Batch(scene, sculptedLowerLeg(), near * 4, 'horse-lower-leg-near');
+    this.nearNeck = new Batch(scene, sculptedNeck(), near, 'horse-neck-near');
+    this.nearTail = new Batch(scene, sculptedTail(), near, 'horse-tail-near');
   }
 
   /** @param eyeX,eyeZ where the camera stands, which decides which horses are drawn in full */
-  begin(eyeX = 0, eyeZ = 0): void {
+  begin(eyeX = 0, eyeZ = 0, time = 0): void {
     this.eyeX = eyeX;
+    this.time = time;
     this.eyeZ = eyeZ;
-    for (const b of [this.body, this.upper, this.lower, this.nearBody, this.nearUpper, this.nearLower]) b.n = 0;
+    for (const b of this.batches()) b.n = 0;
+  }
+
+  private batches(): Batch[] {
+    return [this.body, this.upper, this.lower, this.nearBody, this.nearUpper, this.nearLower, this.nearNeck, this.nearTail];
   }
 
   /**
    * @param phase stride phase, radians
    * @param stride 0 standing, ~0.35 walk, ~0.6 trot, 1 full gallop
    * @param pitch extra body pitch (negative rears up)
+   * @param seed any number that stays the same for this horse, so that each tosses its head in its own time
    */
-  add(x: number, y: number, z: number, yaw: number, phase: number, stride: number, color: Color, scale = 1, pitch = 0): void {
+  add(x: number, y: number, z: number, yaw: number, phase: number, stride: number, color: Color, scale = 1, pitch = 0, seed = 0): void {
     const s = clamp01(stride);
     const gallop = smoothstep(0.6, 0.95, s);
     const bob = 0.05 * s * Math.abs(Math.sin(phase));
@@ -225,6 +264,7 @@ export class HorseRenderer {
     const upper = near ? this.nearUpper : this.upper;
     const lower = near ? this.nearLower : this.lower;
     (near ? this.nearBody : this.body).push(_body, color);
+    if (near) this.neckAndTail(phase, s, gallop, pitch, seed, color);
     const amp = 0.78 * s;
     const kneeAmp = lerp(0.5, 1.25, s) * Math.min(1, s * 4);
     for (let i = 0; i < 4; i++) {
@@ -242,8 +282,38 @@ export class HorseRenderer {
     }
   }
 
+  /**
+   * The head nods with every stride, the neck stretches out at the gallop, and
+   * a standing horse looks about, tosses its head and swishes its tail.
+   */
+  private neckAndTail(phase: number, s: number, gallop: number, pitch: number, seed: number, color: Color): void {
+    const t = this.time;
+    const still = 1 - smoothstep(0.04, 0.4, s);
+    const trot = smoothstep(0.05, 0.4, s) * (1 - gallop);
+    const toss = Math.max(0, Math.sin(t * 0.83 + seed * 2.3)) ** 10;
+    const look = Math.sin(t * 0.31 + seed * 1.7) * 0.7 + Math.sin(t * 0.73 + seed) * 0.3;
+    // (a positive turn about x lowers the head)
+    let nod = 0.07 * trot * Math.sin(phase * 2 + 0.6) + 0.16 * gallop * Math.sin(phase + 1.3) + 0.14 * gallop;
+    nod += still * (0.05 * Math.sin(t * 0.47 + seed) - 0.32 * toss + 0.04) + pitch * 0.8;
+    _part.copy(_body);
+    const ne = _part.elements;
+    mMove(ne, NECK_PIVOT[0], NECK_PIVOT[1], NECK_PIVOT[2]);
+    mRotY(ne, 0.2 * still * look + 0.03 * s * Math.sin(phase + seed));
+    mRotX(ne, nod);
+    this.nearNeck.push(_part, color);
+
+    const swish = still * (0.22 * Math.sin(t * 1.35 + seed * 3.1) + 0.35 * toss * Math.sin(t * 9)) + 0.1 * s * Math.sin(phase * 0.5 + seed);
+    const lift = 0.12 + 0.35 * trot + 0.85 * gallop + 0.12 * gallop * Math.sin(phase + 2.2) - pitch * 0.4;
+    _part.copy(_body);
+    const te = _part.elements;
+    mMove(te, TAIL_PIVOT[0], TAIL_PIVOT[1], TAIL_PIVOT[2]);
+    mRotX(te, lift);
+    mRotZ(te, swish);
+    this.nearTail.push(_part, color);
+  }
+
   end(): void {
-    for (const b of [this.body, this.upper, this.lower, this.nearBody, this.nearUpper, this.nearLower]) b.flush();
+    for (const b of this.batches()) b.flush();
   }
 }
 

@@ -111,11 +111,12 @@ function watchCheat(game: { enableCheat(): void; winChapter(): void }, params: U
 
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
-  if (import.meta.env.DEV && (params.has('gallery') || params.has('cast'))) {
+  if (import.meta.env.DEV && (params.has('gallery') || params.has('cast') || params.has('motion'))) {
     // The art gallery and the cast sheet used while building the models and the docs;
     // not part of the game, and left out of the build.
     await loadFonts();
     if (params.has('cast')) await import('./dev/cast');
+    else if (params.has('motion')) await import('./dev/motion');
     else await import('./dev/gallery');
     bootDone();
     return;
