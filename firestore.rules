@@ -11,5 +11,21 @@ service cloud.firestore {
                     && request.resource.data.email == request.auth.token.email;
       allow read, update, delete: if false;
     }
+    // One shared number: every arrow loosed by every player. Anyone may read it;
+    // a signed-in player may only add to it, at most 500 at a time.
+    match /stats/arrows {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count is int
+                    && request.resource.data.count > 0
+                    && request.resource.data.count <= 500;
+      allow update: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count is int
+                    && request.resource.data.count > resource.data.count
+                    && request.resource.data.count <= resource.data.count + 500;
+      allow delete: if false;
+    }
   }
 }

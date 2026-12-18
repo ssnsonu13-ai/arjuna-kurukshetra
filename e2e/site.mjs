@@ -1171,6 +1171,8 @@ async function once(browser, base) {
         if (!r.ok()) bad.push(`${l.raw}: HTTP ${r.status()}`);
       } else if (/^https:\/\/(wa\.me\/\?text=|x\.com\/intent\/tweet\?)/.test(l.href)) {
         // the two ways of passing the address on; what they carry is checked above
+      } else if (l.href === 'https://www.instagram.com/sonu_ssn/' || l.href === 'https://www.youtube.com/@SumanSaurabhNanda') {
+        // the maker's own pages
       } else if (!/^https:\/\/github\.com\/ssnsonu13-ai(\/arjuna-kurukshetra(\/|$)|$)/.test(l.href)) {
         bad.push(`${l.raw}: leaves the site for somewhere unexpected`);
       }

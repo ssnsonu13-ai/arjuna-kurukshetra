@@ -3,6 +3,7 @@
  * conch Devadatta; in the chariot Krishna drives and he shoots. Either way the
  * heart of the game is the same: hold to draw Gandiva, release to loose.
  */
+import { tallyArrow } from '../core/tally';
 import { Matrix4, Mesh, Vector3, type BufferGeometry } from 'three';
 import {
   poseAir,
@@ -736,6 +737,7 @@ export class Player implements Hittable {
       uncounted: astra !== null,
     });
     if (!astra) game.stats.shots++;
+    tallyArrow();
     this.nockT = NOCK_TIME;
     game.audio.bowLoose(d);
     if (astra) game.audio.astraLoose();

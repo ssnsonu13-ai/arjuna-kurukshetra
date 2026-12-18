@@ -2,6 +2,7 @@
  * The hub. Owns the renderer, the world and every system, runs the frame, and
  * moves between the title, the play, the pause and the outcome screens.
  */
+import { flushTally } from './tally';
 import { count } from './count';
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { HorseRenderer } from '../art/horse';
@@ -487,6 +488,7 @@ export class Game {
     const acc = accuracy(s.hits, s.shots);
     const records = this.save.records;
     this.save = completeChapter(this.save, index, Math.round(s.seconds), acc);
+    flushTally();
     if (!cheated) count(`chapter-${index + 1}-finished`);
     // a chapter won by the cheat sets no best time
     if (cheated) this.save.records = records;

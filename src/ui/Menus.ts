@@ -3,6 +3,7 @@
  * select, and the cards shown when Arjuna falls, when a chapter ends and when
  * the war is over.
  */
+import { readTally } from '../core/tally';
 import { CODEX } from '../campaign/codex';
 import { CHAPTER_META } from '../campaign/meta';
 import { citation, verse, type Verse } from '../campaign/verses';
@@ -258,7 +259,26 @@ export class Menus {
       el('span', 'tk-what', what, row);
       setRich(el('span', 'tk-how', '', row), how);
     }
+    const tally = el('p', 'title-tally', '', col);
+    tally.hidden = true;
+    void readTally().then((n) => {
+      if (n === null || !tally.isConnected) return;
+      tally.textContent = `${n.toLocaleString('en-IN')} arrows loosed by every player so far`;
+      tally.hidden = false;
+    });
     el('p', 'title-credit', 'Best with sound. Free, and made with Claude. The Codex gives the sources.', col);
+    const social = el('div', 'title-social', '', col);
+    for (const [lead, name, href] of [
+      ['Follow on ', 'Instagram', 'https://www.instagram.com/sonu_ssn/'],
+      ['Subscribe on ', 'YouTube', 'https://www.youtube.com/@SumanSaurabhNanda'],
+    ] as const) {
+      const a = el('a', '', '', social);
+      el('span', 'ts-lead', lead, a);
+      a.append(name);
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
 
     const v = verse('amongPandavas');
     const card = el('aside', 'title-card', '', s);

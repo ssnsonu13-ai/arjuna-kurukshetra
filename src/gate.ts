@@ -1,4 +1,5 @@
 import { firebaseConfig } from './firebase-config';
+import './core/tally';
 
 let started = false;
 function startGame(): void {
@@ -89,6 +90,11 @@ async function showGate(): Promise<void> {
       fs.setDoc(fs.doc(db, 'users', user.uid), { email: user.email, lastLogin: fs.serverTimestamp(), lastPlatform: platform }, { merge: true }),
       fs.addDoc(fs.collection(db, 'logins'), entry),
     ]).catch(() => { /* a failed log entry must not stop play */ });
+    const tally = fs.doc(db, 'stats', 'arrows');
+    globalThis.__gandivaTally = {
+      add: (n) => fs.setDoc(tally, { count: fs.increment(n) }, { merge: true }),
+      read: () => fs.getDoc(tally).then((d) => { const c = d.data()?.count; return typeof c === 'number' ? c : 0; }),
+    };
     startGame();
   });
 }
