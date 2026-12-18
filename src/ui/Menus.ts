@@ -10,7 +10,7 @@ import type { Game } from '../core/Game';
 import { formatClock } from '../core/math';
 import { CHAPTER_COUNT, hasProgress, type Quality } from '../core/save';
 import { el, setRich } from './dom';
-import { chapterArt, dress, portrait, warmChapter, type PortraitId } from './paintings';
+import { chapterArt, dress, opening, portrait, warmChapter, type PortraitId } from './paintings';
 
 /** Which warriors are painted into which Codex entry. */
 const PAINTED: Readonly<Record<string, readonly PortraitId[]>> = {
@@ -76,6 +76,20 @@ const KEYS: readonly (readonly [string, string])[] = [
   ['Mount, step down, act', '[F]'],
   ['Choose an astra', '[1]–[5] or the wheel; [Q] plain arrow'],
   ['Pause · Mute', '[Esc] or [P] · [M]'],
+];
+
+/** The few keys the title screen shows; How to play has them all. */
+const TITLE_KEYS: readonly (readonly [string, string])[] = [
+  ['Move', '[W] [A] [S] [D]'],
+  ['Look and aim', 'Mouse'],
+  ['Draw, then loose', 'Hold [LMB]'],
+  ['Steady the aim', 'Hold [RMB]'],
+  ['Run', '[Shift]'],
+  ['Jump', '[Space]'],
+  ['Roll', '[C]'],
+  ['Strike with the bow', '[V]'],
+  ['Mount, step down, act', '[F]'],
+  ['Pause', '[Esc] [P]'],
 ];
 
 const CAR_KEYS: readonly (readonly [string, string])[] = [
@@ -153,6 +167,7 @@ export class Menus {
     this.current = id;
     this.root.classList.remove('hidden');
     this.root.textContent = '';
+    this.root.classList.toggle('on-title', id === 'title');
     const screen = el('div', `screen ${className}`, '', this.root);
     return screen;
   }
@@ -187,13 +202,31 @@ export class Menus {
     const g = this.game;
     this.parent = 'title';
     const s = this.begin('title', 'title');
-    const brand = el('div', 'brand', '', s);
-    el('div', 'brand-deva', 'गाण्डीव', brand).lang = 'sa';
-    el('h1', 'brand-name', 'GANDIVA', brand);
-    el('div', 'brand-sub', 'Arjuna at Kurukshetra', brand);
-    if (g.cheat) el('div', 'cheat-on', 'Cheat on: every chapter is open, and the pause menu can win the chapter in play', s);
 
-    const nav = el('nav', 'menu', '', s);
+    // The opening painting fills the screen; the words stand on its darker side.
+    const wide = opening('wide');
+    const tall = opening('tall');
+    if (wide) {
+      const pic = el('picture', 'title-back', '', s);
+      if (tall) {
+        const src = el('source', '', '', pic);
+        src.media = '(max-aspect-ratio: 4/5)';
+        src.srcset = tall.srcset;
+        src.sizes = '100vw';
+        src.width = tall.width;
+        src.height = tall.height;
+      }
+      dress(el('img', '', '', pic), wide, 'max(100vw, 177.78vh)', '');
+    }
+
+    const col = el('div', 'title-col', '', s);
+    el('div', 'title-kicker', 'Arjuna at Kurukshetra', col);
+    el('h1', 'title-name', 'Gandiva', col);
+    el('div', 'title-deva', 'गाण्डीव', col).lang = 'sa';
+    el('p', 'title-tag', 'Take up the bow beside Krishna on the field of the Kurus.', col);
+    if (g.cheat) el('div', 'cheat-on', 'Cheat on: every chapter is open, and the pause menu can win the chapter in play', col);
+
+    const nav = el('nav', 'menu title-actions', '', col);
     const save = g.save;
     if (hasProgress(save) && !save.finished) {
       const m = CHAPTER_META[save.chapter] ?? CHAPTER_META[0]!;
@@ -211,21 +244,27 @@ export class Menus {
         g.startChapter(0, 0);
       }, true);
     }
-    this.button(nav, 'Chapters', () => this.showChapters());
-    this.button(nav, 'How to play', () => this.showHow());
-    this.button(nav, 'Codex', () => this.showCodex());
-    this.button(nav, 'Settings', () => this.showSettings());
+    const more = el('nav', 'menu title-more', '', col);
+    this.button(more, 'Chapters', () => this.showChapters());
+    this.button(more, 'How to play', () => this.showHow());
+    this.button(more, 'Codex', () => this.showCodex());
+    this.button(more, 'Settings', () => this.showSettings());
+
+    // The controls at a glance, for the device in hand.
+    const keys = el('div', 'title-keys', '', col);
+    const rows = g.input.touch ? TOUCH_KEYS.slice(0, 4) : TITLE_KEYS;
+    for (const [what, how] of rows) {
+      const row = el('div', 'tk-row', '', keys);
+      el('span', 'tk-what', what, row);
+      setRich(el('span', 'tk-how', '', row), how);
+    }
+    el('p', 'title-credit', 'Best with sound. Free, and made with Claude. The Codex gives the sources.', col);
 
     const v = verse('amongPandavas');
-    const quote = el('div', 'title-quote', '', s);
-    el('div', 'tq-iast', v.iast, quote).lang = 'sa-Latn';
-    el('div', 'tq-en', `${v.en}  ·  ${citation(v)}`, quote);
-    el(
-      'div',
-      'fine',
-      'An original, free game. In play, every model, sound and note of music is made by code in your browser; the paintings on these screens were made by its creator with ChatGPT\u2019s image generator. The verses are from the Bhagavad Gita; the Codex gives the sources for everything else.',
-      s,
-    );
+    const card = el('aside', 'title-card', '', s);
+    el('div', 'tc-iast', v.iast, card).lang = 'sa-Latn';
+    el('div', 'tc-en', v.en, card);
+    el('div', 'tc-cite', citation(v), card);
   }
 
   // --- pause ---------------------------------------------------------------------

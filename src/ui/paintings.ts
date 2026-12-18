@@ -86,6 +86,16 @@ export function portrait(id: PortraitId): Art | null {
   return { src, srcset, alt: ALT[id] ?? '', width: 1020, height: 1360 };
 }
 
+/** The opening painting the title screen stands on: wide for a landscape screen, tall for a phone held upright. */
+export function opening(shape: 'wide' | 'tall'): Art | null {
+  const id = `hero-${shape}`;
+  const widths = shape === 'wide' ? [768, 1152, 1536] : [432, 648, 864];
+  const srcset = set(id, widths);
+  const src = FILES[`${id}-${widths[1]}.webp`];
+  if (!srcset || !src) return null;
+  return shape === 'wide' ? { src, srcset, alt: '', width: 1536, height: 864 } : { src, srcset, alt: '', width: 864, height: 1536 };
+}
+
 /** The small round face cut from a portrait: one for ordinary screens, one for fine ones. */
 export function face(id: PortraitId): { src: string; srcset: string } | null {
   const one = FILES[`${id}-face-128.webp`];

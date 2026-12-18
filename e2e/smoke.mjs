@@ -389,7 +389,7 @@ async function desktop(browser, base) {
     equal(await g.page.title(), TITLE, 'document title');
     const s = await g.snap();
     equal([s.state, s.screen], ['title', 'title'], 'state and screen');
-    equal(await g.heading(), 'GANDIVA', 'title heading');
+    equal(await g.heading(), 'Gandiva', 'title heading');
     equal(await g.buttons(), ['Begin', 'Chapters', 'How to play', 'Codex', 'Settings'], 'title menu');
     const gl = await g.page.evaluate(() => {
       const c = document.getElementById('game');
