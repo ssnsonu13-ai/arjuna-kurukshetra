@@ -134,7 +134,10 @@ async function main(): Promise<void> {
   const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   const [{ Game }] = await Promise.all([
     import('./core/Game'),
-    import('./art/models').then((m) => m.loadModels(coarse)),
+    // at most a few seconds: on a slow line the game starts with the sculpted body rather than wait
+    import('./art/models').then((m) =>
+      Promise.race([m.loadModels(coarse), new Promise((done) => window.setTimeout(done, 4000))]).then(() => m.closeModels()),
+    ),
   ]);
   let game: InstanceType<typeof Game>;
   try {

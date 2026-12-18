@@ -8,6 +8,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useModelBody } from './body';
 import { P } from './skeleton';
 
+/** Set once the game has started without the models: one that arrives later is not used. */
+let tooLate = false;
+
+/** The game is starting: from here on, a model still on its way is let go. */
+export function closeModels(): void {
+  tooLate = true;
+}
+
 /** Load the hero body; resolves false (and leaves the clay body in use) on any failure. */
 export async function loadModels(lite: boolean): Promise<boolean> {
   try {
@@ -19,6 +27,7 @@ export async function loadModels(lite: boolean): Promise<boolean> {
     });
     if (!mesh) return false;
     const m = mesh as SkinnedMesh;
+    if (tooLate) return false;
     useModelBody(readBody(m.geometry, m.skeleton.bones.map((b) => b.name)));
     return true;
   } catch (err) {

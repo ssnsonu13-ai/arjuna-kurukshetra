@@ -203,6 +203,8 @@ async function open(browser, url, { width, height, touch = false, dense = 1, sch
     const why = r.failure()?.errorText ?? '?';
     // A film still arriving when the page is left, or when another is chosen in its place, is let go of.
     if (FILM.test(r.url()) && (!CHROMIUM || /abort|cancel/i.test(why))) return;
+    // so is the game's 3D model, when the test leaves the game before it has arrived
+    if (/\/models\/[\w-]+\.glb$/.test(r.url()) && /abort|cancel/i.test(why)) return;
     problems.push(`request failed: ${r.url()} (${why})`);
   });
   page.on('response', (r) => {
