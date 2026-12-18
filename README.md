@@ -114,7 +114,8 @@ src/           the game
 tests/         unit tests of the rules, and of the home page's reading of a save
 e2e/           browser tests of the built game and the built site
 scripts/       the checks on the sources and on the site's font
-public/        fonts, icons, the films on the home page, the picture used for link previews, the not-found page
+tools/blender/ the Blender pipeline: rebuilds the heroes' body as a 3D model (bash tools/blender/build.sh)
+public/        the Blender-made models (models/), fonts, icons, the films on the home page, the picture used for link previews, the not-found page
 docs/          design, sources, and the notes on the reference game
 ```
 
@@ -122,6 +123,7 @@ docs/          design, sources, and the notes on the reference game
 
 - [docs/DESIGN.md](docs/DESIGN.md): how the game plays, every number in it, how the code is laid out, and how it was tested.
 - [docs/SOURCES.md](docs/SOURCES.md): what comes from the Gita and the Mahabharata, cited by book and section, and what the game invented.
+- [docs/UNITY-PLAN.md](docs/UNITY-PLAN.md): what a later move to Unity, the engine the reference game uses, would take.
 - [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md): the study of the reference game that set the genre, what could and could not be learned from it, and what was deliberately not taken.
 
 ## Making

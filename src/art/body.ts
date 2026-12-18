@@ -419,6 +419,8 @@ interface Shape {
   shine: BufferAttribute;
   skinIndex?: BufferAttribute;
   skinWeight?: BufferAttribute;
+  /** Light left at each vertex by the creases around it (baked in Blender), 1 in the open. */
+  ao?: Float32Array;
 }
 
 function shape(s: Sculpted, skinned: boolean): Shape {
@@ -478,7 +480,7 @@ function painted(sh: Shape, paint: BodyPaint): BufferGeometry {
   for (let v = 0; v < s.count; v++) {
     regionColor(s.region[v]!, paint, _c);
     // hollows of the relief a little darker, ridges a little lighter
-    const k = Math.max(0.72, Math.min(1.14, 1 - s.relief[v]! * 46));
+    const k = Math.max(0.72, Math.min(1.14, 1 - s.relief[v]! * 46)) * (sh.ao ? sh.ao[v]! : 1);
     color[v * 3] = _c.r * k;
     color[v * 3 + 1] = _c.g * k;
     color[v * 3 + 2] = _c.b * k;
@@ -531,12 +533,70 @@ function cached(key: string, make: () => Shape): Shape {
   return sh;
 }
 
+/** The body modelled in Blender (tools/blender/build_hero.py), once loaded; else the clay is used. */
+let modelBody: Shape | null = null;
+
+/** The model body's data, in the game's rest pose, bones numbered as `P`. */
+export interface ModelBody {
+  position: Float32Array;
+  normal: Float32Array;
+  index: Uint32Array;
+  region: Uint8Array;
+  ao: Float32Array | null;
+  skinIndex: Uint16Array;
+  skinWeight: Float32Array;
+}
+
+/** Use a body modelled in Blender for every hero made from now on. */
+export function useModelBody(m: ModelBody): void {
+  const count = m.position.length / 3;
+  const shine = new Float32Array(count);
+  for (let v = 0; v < count; v++) shine[v] = SHINE[m.region[v]!] ?? 0;
+  const s: Sculpted = {
+    position: m.position,
+    normal: m.normal,
+    index: m.index,
+    region: m.region,
+    bone: new Uint8Array(count),
+    relief: new Float32Array(count),
+    count,
+  };
+  modelBody = {
+    s,
+    position: new BufferAttribute(m.position, 3),
+    normal: new BufferAttribute(m.normal, 3),
+    index: new BufferAttribute(count > 65535 ? m.index : new Uint16Array(m.index), 1),
+    shine: new BufferAttribute(shine, 1),
+    skinIndex: new BufferAttribute(m.skinIndex, 4),
+    skinWeight: new BufferAttribute(m.skinWeight, 4),
+    ...(m.ao ? { ao: m.ao } : {}),
+  };
+}
+
 /** The body below the neck, to be drawn as a skinned mesh on the skeleton's bones. */
 export function bodyGeometry(paint: BodyPaint): BufferGeometry {
+  if (modelBody) return painted(modelBody, paint);
   return painted(
     cached('body', () => shape(bodyClay().carve(steps[0], bodyDetail), true)),
     paint,
   );
+}
+
+/** The raw body, for the Blender pipeline (tools/blender): its clay before painting. */
+export function bodyForExport(): {
+  position: Float32Array; normal: Float32Array; index: Uint32Array; region: Uint8Array | number[];
+  skinIndex: Uint16Array; skinWeight: Float32Array; rest: number[][];
+} {
+  const sh = cached('body', () => shape(bodyClay().carve(steps[0], bodyDetail), true));
+  return {
+    position: sh.s.position,
+    normal: sh.s.normal,
+    index: Uint32Array.from(sh.s.index),
+    region: Array.from(sh.s.region),
+    skinIndex: sh.skinIndex!.array as Uint16Array,
+    skinWeight: sh.skinWeight!.array as Float32Array,
+    rest: REST.map((m) => Array.from(m.elements)),
+  };
 }
 
 /** Head and neck, in the frame of the head bone's rest matrix (see `toPart`). */

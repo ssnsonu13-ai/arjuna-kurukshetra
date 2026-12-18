@@ -212,6 +212,11 @@ src/
 tests/           unit tests of the rules
 e2e/             two browser tests, of the built game and of the built site, and the small server they use
 scripts/         the check of quotations against their sources, and the maker of the home page's Sanskrit font
+tools/blender/   the Blender pipeline. export-body.ts writes the sculpted body and its rest skeleton to JSON;
+                 build_hero.py remeshes it in Blender, carries the bone weights and paint regions over, folds the
+                 dhoti, smooths the joints' weights, bakes ambient occlusion into a colour, and exports glTF.
+                 src/art/models.ts loads it at start-up (the lighter cut on phones); the code-sculpted body is
+                 kept as the fallback, and /play/?cast&clay shows it.
 public/          files copied to the site as they are: fonts, the icon, the picture for link previews, the not-found page
 vite.config.ts   the build: two pages, and two small steps for the home page (see The site)
 ```

@@ -115,6 +115,7 @@ async function main(): Promise<void> {
     // The art gallery and the cast sheet used while building the models and the docs;
     // not part of the game, and left out of the build.
     await loadFonts();
+    if (!params.has('clay')) await (await import('./art/models')).loadModels(false);
     if (params.has('cast')) await import('./dev/cast');
     else if (params.has('motion')) await import('./dev/motion');
     else await import('./dev/gallery');
@@ -129,7 +130,12 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { Game } = await import('./core/Game');
+  // The Blender-made hero body comes with the game's code; phones take the lighter cut.
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const [{ Game }] = await Promise.all([
+    import('./core/Game'),
+    import('./art/models').then((m) => m.loadModels(coarse)),
+  ]);
   let game: InstanceType<typeof Game>;
   try {
     game = new Game(canvas, ui);
