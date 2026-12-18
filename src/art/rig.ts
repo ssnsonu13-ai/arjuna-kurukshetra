@@ -3,6 +3,7 @@
  * named heroes each get their own meshes, driven by the same skeleton, plus a
  * bow whose string and nocked arrow follow the draw.
  */
+import { type ClipPose, applyClip, mask } from './clips';
 import {
   Bone,
   CylinderGeometry,
@@ -100,6 +101,9 @@ export class HeroRig {
   z = 0;
   yaw = 0;
   readonly scale: number;
+  /** Motion capture to play over the coded pose, if any, and how much of it each part takes. */
+  clipPose: ClipPose | null = null;
+  readonly clipMask = mask(0);
   /** What he wears, one mesh per body part. */
   private readonly meshes: Mesh[] = [];
   /** Head, hands and cuirass: rigid pieces that ride on one bone each. */
@@ -212,6 +216,9 @@ export class HeroRig {
   /** Turn the current pose into matrices and move the body and all it wears. */
   solve(): void {
     solveSkeleton(this.pose, this.x, this.y, this.z, this.yaw, this.scale, this.m);
+    if (this.clipPose && this.clipMask.some((k) => k > 0)) {
+      applyClip(this.m, this.clipPose, this.clipMask, this.x, this.y, this.z, this.yaw, this.scale);
+    }
     for (let i = 0; i < BODY_PART_COUNT; i++) {
       this.bones[i]!.matrixWorld.copy(this.m[i]!);
       const mesh = this.meshes[i]!;
@@ -467,6 +474,17 @@ export function solveArcher(rig: HeroRig, bow: Bow, dir: Vector3, draw: number, 
   _hl.set(hm[12], hm[13], hm[14]);
   _fwd.set(hm[8], hm[9], hm[10]).normalize();
   _up.set(hm[4], hm[5], hm[6]).normalize();
+  // A motion-captured fist grips the bow across the palm: the stave runs where
+  // the thumb points and the arrow where the fingers do.
+  const mc = rig.clipPose ? rig.clipMask[P.HandL]! : 0;
+  if (mc > 0) {
+    _v.set(hm[8], hm[9], hm[10]).normalize();
+    _up.lerp(_v, mc);
+    _v.set(-hm[4], -hm[5], -hm[6]).normalize();
+    _fwd.lerp(_v, mc);
+    _up.normalize();
+    _fwd.addScaledVector(_up, -_fwd.dot(_up)).normalize();
+  }
 
   if (aiming) {
     rig.partPosition(P.HandR, _hr);

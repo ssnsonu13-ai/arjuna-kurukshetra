@@ -341,6 +341,7 @@ export class Story {
     p.invulnerable = false;
     p.targetable = true;
     p.poseOverride = null;
+    p.sceneClip = null;
     g.hud.setScene(false);
     g.hud.clearSay();
     g.rig.clearShot(blend);

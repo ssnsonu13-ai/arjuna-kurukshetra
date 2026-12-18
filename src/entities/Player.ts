@@ -3,6 +3,7 @@
  * conch Devadatta; in the chariot Krishna drives and he shoots. Either way the
  * heart of the game is the same: hold to draw Gandiva, release to loose.
  */
+import { ClipPose, clip, clipsReady, lowerBody, sampleClip, sampleCycle } from '../art/clips';
 import { tallyArrow } from '../core/tally';
 import { Matrix4, Mesh, Vector3, type BufferGeometry } from 'three';
 import {
@@ -32,6 +33,9 @@ import { HitResult, Side, type ArrowHit, type Hittable } from './types';
 
 const JOG = 5.4;
 const SPRINT = 8.4;
+/** the gaits of the motion capture, straight ahead, left, back and right */
+const WALKS = ['walk', 'walkLeft', 'walkBack', 'walkRight'];
+const BOW_ARM = [P.UArmL, P.LArmL, P.HandL];
 const DRAW_WALK = 2.8;
 const ROLL_SPEED = 9.5;
 const ROLL_TIME = 0.62;
@@ -119,6 +123,8 @@ export class Player implements Hittable {
 
   /** A story scene poses him itself. */
   poseOverride: ((p: Pose, t: number) => void) | null = null;
+  /** ...and may put a captured clip under it: its legs and hips, as far as k says (0..1). */
+  sceneClip: { name: string; k: () => number } | null = null;
   /** Gandiva has slipped from his hand (Gita 1.30). */
   bowDropped = false;
 
@@ -139,6 +145,13 @@ export class Player implements Hittable {
   private phase = 0;
   private sinceHurt = 99;
   private poseAim = 0;
+  /** motion capture: the pose played, the one it moves toward, scratch, and how much of it shows */
+  private readonly clipNow = new ClipPose();
+  private readonly clipTarget = new ClipPose();
+  private readonly clipTmp = new ClipPose();
+  private clipK = 0;
+  private clipUpper = 0;
+  private clipBowArm = 1;
   private stepT = 0;
   /** 1 at the moment of landing, fading: the knees take the fall. */
   private landT = 0;
@@ -202,6 +215,7 @@ export class Player implements Hittable {
     this.nockT = 0;
     this.sinceHurt = 99;
     this.poseOverride = null;
+    this.sceneClip = null;
     this.bowDropped = false;
     this.base.reset();
     this.rig.pose.reset();
@@ -747,6 +761,97 @@ export class Player implements Hittable {
 
   // --- drawing ------------------------------------------------------------------
 
+  /**
+   * Motion capture over the coded pose: the death fall, and, on foot, the
+   * stance and every gait. The legs keep the clip while he aims; the arms
+   * then go back to the coded draw.
+   */
+  private motionCapture(t: number, dt: number): void {
+    const rig = this.rig;
+    const target = this.clipTarget;
+    let want = 0;
+    let upper = 0;
+    let bowArm = 1;
+    let snap = false;
+    if (!clipsReady()) {
+      rig.clipPose = null;
+      return;
+    }
+    if (!this.alive) {
+      const c = clip('die');
+      if (c) {
+        sampleClip(c, this.deathT, target);
+        want = 1;
+        upper = 1;
+        snap = this.deathT < 0.05;
+      }
+    } else if (this.poseOverride) {
+      const sc = this.sceneClip;
+      const c = sc ? clip(sc.name) : null;
+      if (sc && c) {
+        sampleClip(c, t, target);
+        want = clamp01(sc.k());
+      }
+    } else if (!this.mounted && this.rollT < 0 && this.onGround) {
+      const busy = this.strikeT >= 0 || this.conchT >= 0 ? 1 : 0;
+      upper = clamp01(1 - this.poseAim - busy - Math.max(0, this.hurtT) / 0.35);
+      want = 1 - this.landT;
+      if (this.gait > 0.5) {
+        if (!this.locomotion(target, this.poseAim > 0.3)) want = 0;
+        // the captured runner carries no bow: the coded arm keeps Gandiva upright at his side
+        bowArm = 0;
+      } else {
+        const c = clip('bowIdle');
+        if (c) sampleClip(c, t, target);
+        else want = 0;
+      }
+    }
+    if (this.clipK < 0.02 || snap) this.clipNow.copy(target);
+    else this.clipNow.blend(target, 1 - Math.exp(-14 * dt));
+    this.clipK = damp(this.clipK, want, 10, dt);
+    this.clipUpper = damp(this.clipUpper, upper, 14, dt);
+    rig.clipPose = this.clipK > 0.005 ? this.clipNow : null;
+    this.clipBowArm = damp(this.clipBowArm, bowArm, 10, dt);
+    lowerBody(this.clipK, this.clipUpper, rig.clipMask);
+    for (const i of BOW_ARM) rig.clipMask[i]! *= this.clipBowArm;
+  }
+
+  /**
+   * Free, he runs upright (Standard Run). With the bow up he steps in the
+   * archer's side-on walk, blended by which way he goes relative to where he
+   * faces.
+   */
+  private locomotion(out: ClipPose, aiming: boolean): boolean {
+    const u = this.phase / TAU;
+    if (!aiming) {
+      const f = clip('sprint');
+      if (!f) return false;
+      sampleCycle(f, u, out);
+      return true;
+    }
+    const sy = Math.sin(this.yaw);
+    const cy = Math.cos(this.yaw);
+    const fwd = this.vx * sy + this.vz * cy;
+    const left = this.vx * cy - this.vz * sy;
+    const speed = Math.hypot(fwd, left);
+    if (speed < 0.05) return false;
+    // which way, in quarter turns from straight ahead (0) round through left (1), back (2), right (3)
+    let a = Math.atan2(left, fwd) / (Math.PI / 2);
+    if (a < 0) a += 4;
+    const i0 = Math.floor(a) % 4;
+    const i1 = (i0 + 1) % 4;
+    const ka = a - Math.floor(a);
+    const gait = (dir: number, o: ClipPose): boolean => {
+      const w = clip(WALKS[dir]!);
+      if (!w) return false;
+      sampleCycle(w, u, o);
+      return true;
+    };
+    if (!gait(i0, out)) return false;
+    if (ka > 0.01 && gait(i1, this.clipTmp)) out.blend(this.clipTmp, ka);
+    return true;
+  }
+
   render(game: Game): void {
     const t = game.time;
     const dt = game.renderDt;
@@ -810,6 +915,7 @@ export class Player implements Hittable {
 
     const aiming = this.alive && !this.poseOverride && this.rollT < 0 && this.strikeT < 0 && this.conchT < 0;
     this.poseAim = damp(this.poseAim, aiming ? this.aimK : 0, 18, dt);
+    this.motionCapture(t, dt);
     let yaw = this.yaw;
     if (this.mounted && car) {
       const aimYaw = Math.atan2(this.aimDir.x, this.aimDir.z);

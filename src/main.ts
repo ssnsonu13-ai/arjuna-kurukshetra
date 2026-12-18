@@ -116,6 +116,7 @@ async function main(): Promise<void> {
     // not part of the game, and left out of the build.
     await loadFonts();
     if (!params.has('clay')) await (await import('./art/models')).loadModels(false);
+    if (!params.has('coded')) await (await import('./art/clips')).loadClips();
     if (params.has('cast')) await import('./dev/cast');
     else if (params.has('motion')) await import('./dev/motion');
     else await import('./dev/gallery');
@@ -132,6 +133,8 @@ async function main(): Promise<void> {
 
   // The Blender-made hero body comes with the game's code; phones take the lighter cut.
   const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  // the motion capture is not waited for: figures move with the coded motion until it arrives
+  void import('./art/clips').then((c) => c.loadClips()).catch(() => undefined);
   const [{ Game }] = await Promise.all([
     import('./core/Game'),
     // at most a few seconds: on a slow line the game starts with the sculpted body rather than wait

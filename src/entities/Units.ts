@@ -17,6 +17,7 @@ import {
   poseThrust,
   type Carry,
 } from '../art/anim';
+import { ClipPose, applyClip, clip, lowerBody, mask, sampleCycle } from '../art/clips';
 import { DARK_HORSES } from '../art/horse';
 import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
 import { GEAR, SKINS, TINTS, type Tint, type TintId } from '../art/soldiers';
@@ -50,6 +51,10 @@ export interface SpawnOpts {
 
 const BURN_DPS = 7;
 const CORPSE_TIME = 7;
+/** metres from the camera within which troops run with the motion capture */
+const TROOP_CLIP_RANGE = 45;
+const _clipPose = new ClipPose();
+const _clipMask = mask(0);
 const ENEMY_ARROW_SPEED = 46;
 const HORSE_SEAT = 0.56;
 
@@ -796,6 +801,7 @@ export class Units {
     const t = game.time;
     const k = 1 - Math.exp(-22 * game.renderDt);
     const cam = game.camera.position;
+    const run = clip('sprint');
     for (const u of this.list) {
       if (!u.used) continue;
       const cdx = u.x - cam.x;
@@ -854,6 +860,13 @@ export class Units {
       }
       u.pose.blend(s, k);
       solveSkeleton(u.pose, u.x, rootY, u.z, u.yaw, u.scale, _mats);
+      // near the eye, a foot soldier on the run takes the captured runner's legs; his arms keep their weapon
+      if (run && !rider && u.alive && u.moving > 0.6 && u.knockT <= 0 && u.terrorT <= 0 && u.attackT < 0 && u.aimT <= 0) {
+        if (cdx * cdx + cdz * cdz < TROOP_CLIP_RANGE * TROOP_CLIP_RANGE) {
+          lowerBody(clamp01((u.moving - 0.6) / 1.4), 0, _clipMask);
+          applyClip(_mats, sampleCycle(run, u.phase / (2 * Math.PI), _clipPose), _clipMask, u.x, rootY, u.z, u.yaw, u.scale);
+        }
+      }
       game.soldiers.add(_mats, u.tint, u.skin, gear, u.yaw, u.scale);
       if (u.alive || u.deathT < CORPSE_TIME - 1.2) game.blobs.add(u.x, u.y, u.z, u.alive ? 0.55 : 0.8);
       if (rider && u.alive) {

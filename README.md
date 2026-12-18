@@ -114,7 +114,8 @@ src/           the game
 tests/         unit tests of the rules, and of the home page's reading of a save
 e2e/           browser tests of the built game and the built site
 scripts/       the checks on the sources and on the site's font
-tools/blender/ the Blender pipeline: rebuilds the heroes' body as a 3D model (bash tools/blender/build.sh)
+tools/blender/ the Blender pipeline: rebuilds the heroes' body as a 3D model (bash tools/blender/build.sh),
+               and fits Mixamo motion capture to the game's skeleton (bake_clips.py)
 public/        the Blender-made models (models/), fonts, icons, the films on the home page, the picture used for link previews, the not-found page
 docs/          design, sources, and the notes on the reference game
 ```
@@ -130,8 +131,13 @@ docs/          design, sources, and the notes on the reference game
 
 Made by [ssnsonu13-ai](https://github.com/ssnsonu13-ai) with the help of Claude, Anthropic's AI model.
 
+Arjuna's stance, his run, his walk with the bow drawn, his fall and his kneeling in the first chapter, and the
+legs of the foot soldiers who run near the camera, are motion capture from [Mixamo](https://www.mixamo.com)
+(Adobe), fitted to the game's own skeleton in Blender. The bow's draw and loose, the chariot and everything
+else still move by the game's own code.
+
 The kind of game it is, a third-person archery game played in the browser and told in chapters, follows *Thaxnay's Ramayana: The Sacred Fires* at thaxnay.com. The home page was first laid out after that site's own and has since been designed afresh. No code, art, sound, text, level or name from the game or its site is used here. The story belongs to the Mahabharata.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The typeface, Tiro Devanagari Sanskrit, is under the [SIL Open Font License](public/fonts/OFL.txt). Ganguli's translation is in the public domain.
+The code is under the [MIT licence](LICENSE). The typeface, Tiro Devanagari Sanskrit, is under the [SIL Open Font License](public/fonts/OFL.txt). Ganguli's translation is in the public domain. The motion data in `public/models/clips.bin` is made from Mixamo animations and is used as part of the game under Mixamo's terms; it is not covered by the MIT licence, and the original Mixamo files are not in this repository.

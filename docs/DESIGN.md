@@ -217,6 +217,14 @@ tools/blender/   the Blender pipeline. export-body.ts writes the sculpted body a
                  dhoti, smooths the joints' weights, bakes ambient occlusion into a colour, and exports glTF.
                  src/art/models.ts loads it at start-up (the lighter cut on phones); the code-sculpted body is
                  kept as the fallback, and /play/?cast&clay shows it.
+                 bake_clips.py fits Mixamo clips (clips.json lists them) to the same skeleton: per frame, a turn
+                 for each of the 13 parts and the rise and fall of the hips, as int16 in public/models/clips.bin.
+                 src/art/clips.ts plays them: a figure's coded pose is solved first, then each part turns toward
+                 the clip as far as its weight says, and the joints are rebuilt from the game's bone lengths.
+                 Arjuna takes the whole clip at rest, in his run and in his fall; while he aims, only his legs
+                 do, so the coded draw keeps the arrow on the mark. Foot soldiers near the camera take the
+                 captured run for their legs. The clips load after the game starts; until they arrive, or if
+                 they never do, everything moves by code. /play/?motion offers window.__mocap(name, t, view).
 public/          files copied to the site as they are: fonts, the icon, the picture for link previews, the not-found page
 vite.config.ts   the build: two pages, and two small steps for the home page (see The site)
 ```

@@ -1,0 +1,21 @@
+[
+  {"name": "idle",      "file": "Mixamo_Animations/Breathing Idle.fbx",        "loop": true, "fps": 15},
+  {"name": "bowIdle",   "file": "standing idle 01.fbx",                        "loop": true, "fps": 15},
+  {"name": "walk",      "file": "standing walk forward.fbx",                   "loop": true},
+  {"name": "walkBack",  "file": "standing walk back.fbx",                      "loop": true},
+  {"name": "walkLeft",  "file": "standing walk left.fbx",                      "loop": true},
+  {"name": "walkRight", "file": "standing walk right.fbx",                     "loop": true},
+  {"name": "run",       "file": "standing run forward.fbx",                    "loop": true},
+  {"name": "runBack",   "file": "standing run back.fbx",                       "loop": true},
+  {"name": "runLeft",   "file": "standing run left.fbx",                       "loop": true},
+  {"name": "runRight",  "file": "standing run right.fbx",                      "loop": true},
+  {"name": "sprint",    "file": "Mixamo_Animations/Standard Run.fbx",          "loop": true},
+  {"name": "jump",      "file": "Mixamo_Animations/Standing Jump Running.fbx"},
+  {"name": "hit",       "file": "Mixamo_Animations/Hit Reaction.fbx"},
+  {"name": "die",       "file": "Mixamo_Animations/Dying.fbx",                 "keepRoot": true},
+  {"name": "kneel",     "file": "Mixamo_Animations/Kneeling Idle.fbx",         "loop": true, "fps": 15},
+  {"name": "talk",      "file": "Mixamo_Animations/Talking.fbx",               "loop": true, "fps": 15},
+  {"name": "slash",     "file": "Mixamo_Animations/Sword And Shield Slash.fbx"},
+  {"name": "swordWalk", "file": "Mixamo_Animations/Sword And Shield Walk.fbx", "loop": true},
+  {"name": "heavySlash","file": "Mixamo_Animations/Great Sword Slash.fbx"}
+]

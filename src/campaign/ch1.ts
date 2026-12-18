@@ -355,6 +355,8 @@ function* between(s: Story): Script {
       pose.headPitch = lerp(pose.headPitch, 0.2, pray);
     }
   };
+  // he sinks to his knees on the chariot's floor (motion capture, where it has loaded)
+  p.sceneClip = { name: 'kneel', k: () => sunk };
   car.driverPose = (pose) => {
     poseBlessing(pose, bless);
     pose.torsoYaw = 0.9 * bless;

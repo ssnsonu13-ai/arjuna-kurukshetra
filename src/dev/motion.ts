@@ -11,6 +11,7 @@ import { animateElephant, buildElephant } from '../art/elephant';
 import { LOOK_ARJUNA, LOOK_KRISHNA } from '../art/figures';
 import { HORSE_COLORS, HorseRenderer } from '../art/horse';
 import { Bow, HeroRig, solveArcher } from '../art/rig';
+import { ClipPose, clip, lowerBody, sampleClip } from '../art/clips';
 import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
 import { BlobShadows, GEAR, SKINS, SoldierRenderer, TINTS } from '../art/soldiers';
 import { GANDIVA } from '../art/weapons';
@@ -151,10 +152,36 @@ function motion(subject: Subject, t: number): void {
   renderer.render(scene, camera);
 }
 
+/** Arjuna alone playing one motion-capture clip at t seconds, seen from the angle `view` (degrees round him). */
+const played = new ClipPose();
+function mocap(name: string, t: number, view = 90, upper = 1): boolean {
+  motion('car', 0);
+  const c = clip(name);
+  if (!c) return false;
+  car.group.visible = false;
+  krishna.visible = false;
+  elephant.group.visible = false;
+  arjuna.visible = true;
+  gandiva.group.visible = true;
+  arjuna.setPosition(ox, g(ox, oz + 30), oz + 30, 0);
+  arjuna.pose.reset();
+  poseIdle(arjuna.pose, t, 'bow');
+  arjuna.clipPose = sampleClip(c, t, played);
+  lowerBody(1, upper, arjuna.clipMask);
+  solveArcher(arjuna, gandiva, aim, 0, 0);
+  const r = (view * Math.PI) / 180;
+  look(Math.sin(r) * 5.2, 1.3, 30 + Math.cos(r) * 5.2, 0, 0.95, 30);
+  HeroRig.stepAll(1 / 30, t);
+  renderer.render(scene, camera);
+  return true;
+}
+
 declare global {
   interface Window {
     __motion?: typeof motion;
+    __mocap?: typeof mocap;
   }
 }
 window.__motion = motion;
+window.__mocap = mocap;
 motion('car', 0);
