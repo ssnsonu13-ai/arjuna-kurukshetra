@@ -85,6 +85,8 @@ async function open(browser, base, { width, height, touch = false, scale = 1, qu
     // A picture the page itself stopped fetching, because the face or card it was for had already changed,
     // is not a fault: a missing file shows as an HTTP error below.
     if (r.failure()?.errorText === 'net::ERR_ABORTED' && r.resourceType() === 'image') return;
+    // Nor is the 3D model cut off by a reload or by leaving the page before it arrived: a missing one is an HTTP error.
+    if (r.failure()?.errorText === 'net::ERR_ABORTED' && /\/models\/[\w-]+\.glb$/.test(r.url())) return;
     problems.push(`request failed: ${r.url()} (${r.failure()?.errorText ?? '?'})`);
   });
   page.on('response', (r) => {
