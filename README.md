@@ -2,7 +2,7 @@
 
 A third-person archery game for the browser. You are Arjuna on five days of the war at Kurukshetra, with one bow, five astras, a conch, and Krishna holding the reins.
 
-**[Play it](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/play/)** · [The site](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/)
+**[Play it](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/play/)** · [The Unity edition](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/unity/) · [The site](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/)
 
 Free. It runs in a current browser on a computer or a phone, with nothing to install and no account.
 
@@ -96,6 +96,31 @@ All of them run on every push ([.github/workflows/ci.yml](.github/workflows/ci.y
 
 The browser test of the game proves that every script runs to its end. It says nothing about whether the game is fair or fun. Difficulty was measured with a scripted player that can be hurt, and **no person has play-tested the game yet**. The figures, and the known limits, are in [docs/DESIGN.md](docs/DESIGN.md).
 
+## The Unity edition
+
+The first chapter also exists as a second game, built in **Unity 6** (6000.3 LTS, the Universal Render Pipeline,
+the Input System) and played in the browser at [/unity/](https://ssnsonu13-ai.github.io/arjuna-kurukshetra/unity/).
+It needs the same sign-in as the main game and a download of about 16 MB.
+
+- Krishna speaks from the chariot, then three waves of Kaurava foot soldiers advance; the third brings a champion.
+  Win, or fall and rise to fight the wave again.
+- Arjuna, Krishna and the soldiers are the main game's figures, built as rigged models in Blender
+  (`tools/unity/`) and moved by Mixamo motion capture through Unity's Humanoid animation. The bow is drawn with
+  inverse kinematics; the arrows fly under gravity and stick where they land.
+- Keyboard and mouse on a computer; two thumbs and a bow button on a phone held sideways.
+- The whole scene is made by code when the game starts (`unity/Assets/Scripts/`), as in the main game.
+
+To rebuild it you need Unity 6000.3 with Web build support and an activated licence, and the Mixamo clips the
+game uses in `unity/Assets/Mixamo/` (they are not in the repository; see Making). Then:
+
+```
+npx vite-node tools/unity/export-figure.ts arjuna arjuna.json      # also krishna, soldier
+blender -b -noaudio -P tools/unity/build_figure.py -- arjuna.json unity/Assets/Resources/Models/Arjuna.fbx 0.35
+unity run unity -- -nographics -executeMethod WebBuild.Build -buildOutput Build/web
+cp Build/web/Build/web.data.unityweb public/unity/Build/gandiva.data.unityweb   # and the other three files
+npm run build
+```
+
 ## What is where
 
 ```
@@ -116,7 +141,10 @@ e2e/           browser tests of the built game and the built site
 scripts/       the checks on the sources and on the site's font
 tools/blender/ the Blender pipeline: rebuilds the heroes' body as a 3D model (bash tools/blender/build.sh),
                and fits Mixamo motion capture to the game's skeleton (bake_clips.py)
-public/        the Blender-made models (models/), fonts, icons, the films on the home page, the picture used for link previews, the not-found page
+unity/         the Unity edition: the Unity project (Assets/Scripts holds the game) and its web page, index.html
+tools/unity/   exports the figures from the main game and builds them as rigged FBX models for Unity
+public/        the Blender-made models (models/), the Unity edition's built files (unity/Build/), fonts, icons,
+               the films on the home page, the picture used for link previews, the not-found page
 docs/          design, sources, and the notes on the reference game
 ```
 
@@ -124,7 +152,7 @@ docs/          design, sources, and the notes on the reference game
 
 - [docs/DESIGN.md](docs/DESIGN.md): how the game plays, every number in it, how the code is laid out, and how it was tested.
 - [docs/SOURCES.md](docs/SOURCES.md): what comes from the Gita and the Mahabharata, cited by book and section, and what the game invented.
-- [docs/UNITY-PLAN.md](docs/UNITY-PLAN.md): what a later move to Unity, the engine the reference game uses, would take.
+- [docs/UNITY-PLAN.md](docs/UNITY-PLAN.md): what moving the whole game to Unity, the engine the reference game uses, would take; the Unity edition is its first step.
 - [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md): the study of the reference game that set the genre, what could and could not be learned from it, and what was deliberately not taken.
 
 ## Making

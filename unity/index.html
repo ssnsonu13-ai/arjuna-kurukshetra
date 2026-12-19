@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- The web page of the Unity edition. Vite builds it to unity/ beside the files the Unity build writes to public/unity/Build/.
+     It sits in the Unity project's folder, outside Assets/, where the Unity Editor does not look. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1c1410">
+  <title>GANDIVA · the Unity edition</title>
+  <meta name="description" content="One chapter of GANDIVA, Arjuna at Kurukshetra, rebuilt in the Unity engine. Plays in the browser.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    html, body { margin: 0; height: 100%; background: #1c1410; overflow: hidden; color: #f3e6cc; font: 15px/1.4 system-ui, sans-serif; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+    #cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #1c1410; text-align: center; padding: 24px; }
+    #cover h1 { margin: 0; font-size: 34px; letter-spacing: .08em; color: #f0c060; }
+    #bar { width: min(320px, 70vw); height: 6px; background: #3a2a1e; border-radius: 3px; overflow: hidden; }
+    #fill { height: 100%; width: 0; background: #e6a23c; transition: width .2s; }
+    #note { opacity: .8; max-width: 30em; }
+    a { color: #f0c060; }
+    /* the chapter is laid out for a wide screen: on a phone held upright, ask for it to be turned */
+    #turn { display: none; }
+    @media (orientation: portrait) and (pointer: coarse) {
+      #turn { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #1c1410; text-align: center; }
+      #turn svg { width: 64px; height: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="turn" role="status">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="18" width="48" height="28" rx="5" fill="none" stroke="#f0c060" stroke-width="3"/><path d="M20 10a20 20 0 0 1 24 0" fill="none" stroke="#f0c060" stroke-width="3"/><path d="M44 4v7h-7" fill="none" stroke="#f0c060" stroke-width="3"/></svg>
+    <div>Turn your phone sideways to play.</div>
+  </div>
+  <div id="cover">
+    <h1>GANDIVA</h1>
+    <div>The Unity edition · one chapter</div>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="note">Loading, about 16 MB the first time.</div>
+    <a href="../">Back to the site</a>
+  </div>
+  <script>
+    var cover = document.getElementById('cover'), fill = document.getElementById('fill'), note = document.getElementById('note');
+    var canvas = document.getElementById('unity-canvas');
+    // the engine's loader is fetched only once someone has signed in
+    window.startUnity = function () {
+      var tag = document.createElement('script');
+      tag.src = 'Build/gandiva.loader.js';
+      tag.onerror = function () { note.textContent = 'The game could not load. Check your connection and reload the page.'; };
+      tag.onload = run;
+      document.body.appendChild(tag);
+    };
+    function run() {
+      createUnityInstance(canvas, {
+        dataUrl: 'Build/gandiva.data.unityweb',
+        frameworkUrl: 'Build/gandiva.framework.js.unityweb',
+        codeUrl: 'Build/gandiva.wasm.unityweb',
+        streamingAssetsUrl: 'StreamingAssets',
+        companyName: 'ssnsonu13-ai',
+        productName: 'GANDIVA',
+        productVersion: '0.1.0',
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+      }, function (p) { fill.style.width = Math.round(p * 100) + '%'; })
+        .then(function () { cover.remove(); canvas.focus(); })
+        .catch(function (m) {
+          note.textContent = 'This browser could not start the game (' + m + '). Try a current Chrome, Edge, Firefox or Safari, or play the main game instead.';
+          note.insertAdjacentHTML('afterend', '<a href="../play/">Play the main game</a>');
+        });
+    }
+  </script>
+  <script type="module" src="/src/unity-gate.ts"></script>
+</body>
+</html>

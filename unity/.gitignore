@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Build/
+/MemoryCaptures/
+*.csproj
+*.sln
+# Mixamo source files may not be shared on their own (Mixamo terms).
+/Assets/Mixamo/
+/Assets/Mixamo.meta

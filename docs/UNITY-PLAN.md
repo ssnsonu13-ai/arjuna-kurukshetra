@@ -1,5 +1,9 @@
 # Moving Gandiva to Unity: a plan for later
 
+**Started.** The first chapter now runs in Unity 6000.3 LTS as a separate edition at `/unity/` (the project is
+in `unity/`, the figure pipeline in `tools/unity/`; see the README). The rest of this page is the plan for the
+remaining chapters.
+
 Thaxnay's *Ramayana: The Sacred Fires* is built in **Unity 6** (6000.6.7f1, the
 Universal Render Pipeline, the Input System), with characters on **Mixamo** rigs
 and Mixamo animation, exported to the browser as WebGL/WebAssembly. This was read

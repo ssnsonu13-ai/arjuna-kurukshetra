@@ -69,15 +69,16 @@ export default defineConfig({
     // who opens it, including the many who never scroll as far as the pictures.
     assetsInlineLimit: 0,
     rolldownOptions: {
-      // Two pages: the home page at the root, and the game itself under play/.
-      input: { home: 'index.html', play: 'play/index.html' },
+      // Three pages: the home page at the root, the game itself under play/, and the Unity edition under unity/.
+      input: { home: 'index.html', play: 'play/index.html', unity: 'unity/index.html' },
       output: {
         // three.js changes far less often than the game: give it a chunk (and a cache entry) of its own.
         codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
       },
     },
   },
-  server: { host: true },
+  // the Unity project's own working folders hold many thousands of files the site never uses
+  server: { host: true, watch: { ignored: ['**/unity/Library/**', '**/unity/Temp/**', '**/unity/Logs/**'] } },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
