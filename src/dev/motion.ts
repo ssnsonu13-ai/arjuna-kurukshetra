@@ -5,13 +5,13 @@
  * Not part of the game, and left out of the build.
  */
 import { PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { poseChariotStand, poseDrive, poseGuard, poseIdle, poseRun, type Carry } from '../art/anim';
+import { poseChariotStand, poseDrive, poseGuard, poseIdle, poseRun, poseSlash, type Carry } from '../art/anim';
 import { CHARIOT_ARJUNA, DRIVER_SEAT, TEAM_Z, WARRIOR_STAND, WHEEL_RADIUS, buildChariot, waveFlag } from '../art/chariot';
 import { animateElephant, buildElephant } from '../art/elephant';
 import { LOOK_ARJUNA, LOOK_KRISHNA } from '../art/figures';
 import { HORSE_COLORS, HorseRenderer } from '../art/horse';
 import { Bow, HeroRig, solveArcher } from '../art/rig';
-import { ClipPose, clip, lowerBody, sampleClip } from '../art/clips';
+import { ClipPose, applyClip, clip, handsFollowForearms, lowerBody, sampleClip, sampleMovement } from '../art/clips';
 import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
 import { BlobShadows, GEAR, SKINS, SoldierRenderer, TINTS } from '../art/soldiers';
 import { GANDIVA } from '../art/weapons';
@@ -152,6 +152,59 @@ function motion(subject: Subject, t: number): void {
   renderer.render(scene, camera);
 }
 
+/** Swordsmen at four moments a of the captured cut (or the coded one, if coded), seen from the side. */
+const cutPose = new ClipPose();
+const cutMask = new Float32Array(13);
+function swords(a0: number, coded = false): void {
+  motion('car', 0);
+  car.group.visible = false;
+  krishna.visible = false;
+  arjuna.visible = false;
+  gandiva.group.visible = false;
+  elephant.group.visible = false;
+  soldiers.begin(ox, oz + 30, ox, oz + 30);
+  const c = clip('slash');
+  for (let i = 0; i < 4; i++) {
+    const a = (a0 + i * 0.25) % 1;
+    const x = ox;
+    const z = oz + 27.3 + i * 1.8;
+    pose.reset();
+    poseSlash(pose, a);
+    solveSkeleton(pose, x, g(x, z), z, 0, 1, mats);
+    if (c && !coded) {
+      const sec = a < 0.42 ? 0.15 + (a / 0.42) * 0.68 : 0.83 + ((a - 0.42) / 0.58) * 0.72;
+      cutMask.fill(Math.min(1, a / 0.1, (1 - a) / 0.15));
+      applyClip(mats, handsFollowForearms(sampleClip(c, sec, cutPose)), cutMask, x, g(x, z), z, 0, 1);
+    }
+    soldiers.add(mats, TINTS.kaurava, SKINS[i % 3]!, GEAR.Helm | GEAR.Sword | GEAR.Shield, 0, 1);
+  }
+  soldiers.end();
+  look(8.5, 1.5, 30, 0, 1.0, 30);
+  field.update(0);
+  renderer.render(scene, camera);
+}
+
+/** Krishna on the standing car, speaking (the talking clip over his arms and head) at t seconds. */
+const talkPose = new ClipPose();
+const TALK = [0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1];
+function talk(t: number, k = 1): void {
+  motion('car', 0);
+  const cx = ox;
+  const cz = oz;
+  const cy = g(cx, cz);
+  krishna.pose.reset();
+  poseDrive(krishna.pose, t, 0, 0);
+  const c = clip('talk');
+  krishna.clipPose = c ? sampleMovement(c, t, 1.6, talkPose) : null;
+  krishna.clipAdditive = true;
+  for (let i = 0; i < 13; i++) krishna.clipMask[i] = k * TALK[i]!;
+  krishna.setPosition(cx + DRIVER_SEAT.z, cy + DRIVER_SEAT.y, cz, Math.PI / 2);
+  krishna.solve();
+  krishna.clipPose = null;
+  look(DRIVER_SEAT.z + 2.2, 2.3, -2.6, DRIVER_SEAT.z, 1.95, 0);
+  renderer.render(scene, camera);
+}
+
 /** Arjuna alone playing one motion-capture clip at t seconds, seen from the angle `view` (degrees round him). */
 const played = new ClipPose();
 function mocap(name: string, t: number, view = 90, upper = 1): boolean {
@@ -180,8 +233,12 @@ declare global {
   interface Window {
     __motion?: typeof motion;
     __mocap?: typeof mocap;
+    __swords?: typeof swords;
+    __talk?: typeof talk;
   }
 }
 window.__motion = motion;
 window.__mocap = mocap;
+window.__swords = swords;
+window.__talk = talk;
 motion('car', 0);

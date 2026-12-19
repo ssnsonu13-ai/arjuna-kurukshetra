@@ -223,8 +223,12 @@ tools/blender/   the Blender pipeline. export-body.ts writes the sculpted body a
                  the clip as far as its weight says, and the joints are rebuilt from the game's bone lengths.
                  Arjuna takes the whole clip at rest, in his run and in his fall; while he aims, only his legs
                  do, so the coded draw keeps the arrow on the mark. Foot soldiers near the camera take the
-                 captured run for their legs. The clips load after the game starts; until they arrive, or if
-                 they never do, everything moves by code. /play/?motion offers window.__mocap(name, t, view).
+                 captured run for their legs, and swordsmen the captured cut, time-warped so its fastest
+                 moment falls when the game lands the blow, with the hands turned as the game holds a sword.
+                 Krishna, while a line of his is on the screen and the car stands, takes only the movement of
+                 the Talking clip (each part's turn away from its own average, sampleMovement), laid over his
+                 coded pose: the captured speaker sits with his hands in his lap, Krishna stands at the reins. The clips load after the game starts; until they arrive, or if
+                 they never do, everything moves by code. /play/?motion offers window.__mocap(name, t, view), __swords(a, coded) and __talk(t, k).
 public/          files copied to the site as they are: fonts, the icon, the picture for link previews, the not-found page
 vite.config.ts   the build: two pages, and two small steps for the home page (see The site)
 ```

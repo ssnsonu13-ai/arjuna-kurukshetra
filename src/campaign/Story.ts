@@ -220,6 +220,7 @@ export class Story {
     this.game.hud.say(who, text);
     // every line stays three seconds on the screen (Hud.flash), and the story waits as long, unless told otherwise
     const hold = seconds ?? 3;
+    this.game.talking(who, hold + 0.3);
     let t = 0;
     while (t < hold) {
       t += yield;
@@ -234,12 +235,14 @@ export class Story {
   /** A line called out in the middle of the fighting: it does not hold anything up. */
   bark(who: string, text: string, seconds = 5): void {
     this.game.hud.say(who, text);
+    this.game.talking(who, Math.min(seconds, 3));
     this.barkT = seconds;
   }
 
   hush(): void {
     this.barkT = 0;
     this.game.hud.clearSay();
+    this.game.talking('', 0);
   }
 
   /** Show a verse of the Gita. The world stands still until the card is dismissed. */

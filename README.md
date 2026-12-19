@@ -132,7 +132,8 @@ docs/          design, sources, and the notes on the reference game
 Made by [ssnsonu13-ai](https://github.com/ssnsonu13-ai) with the help of Claude, Anthropic's AI model.
 
 Arjuna's stance, his run, his walk with the bow drawn, his fall and his kneeling in the first chapter, and the
-legs of the foot soldiers who run near the camera, are motion capture from [Mixamo](https://www.mixamo.com)
+legs of the foot soldiers who run near the camera, the swordsmen's cuts, and Krishna's nods and gestures as he
+speaks from the standing chariot, are motion capture from [Mixamo](https://www.mixamo.com)
 (Adobe), fitted to the game's own skeleton in Blender. The bow's draw and loose, the chariot and everything
 else still move by the game's own code.
 

@@ -104,6 +104,8 @@ export class HeroRig {
   /** Motion capture to play over the coded pose, if any, and how much of it each part takes. */
   clipPose: ClipPose | null = null;
   readonly clipMask = mask(0);
+  /** The clip pose is movement to lay over the coded pose (sampleMovement), not a pose to take. */
+  clipAdditive = false;
   /** What he wears, one mesh per body part. */
   private readonly meshes: Mesh[] = [];
   /** Head, hands and cuirass: rigid pieces that ride on one bone each. */
@@ -217,7 +219,7 @@ export class HeroRig {
   solve(): void {
     solveSkeleton(this.pose, this.x, this.y, this.z, this.yaw, this.scale, this.m);
     if (this.clipPose && this.clipMask.some((k) => k > 0)) {
-      applyClip(this.m, this.clipPose, this.clipMask, this.x, this.y, this.z, this.yaw, this.scale);
+      applyClip(this.m, this.clipPose, this.clipMask, this.x, this.y, this.z, this.yaw, this.scale, this.clipAdditive);
     }
     for (let i = 0; i < BODY_PART_COUNT; i++) {
       this.bones[i]!.matrixWorld.copy(this.m[i]!);

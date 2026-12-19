@@ -129,6 +129,9 @@ export class Game {
   readonly rules: Rules = allRules();
   /** World time in seconds; stands still while the world is held. */
   time = 0;
+  /** Who has a line on the screen, and until when (world time): figures may gesture as they speak. */
+  speaking = '';
+  speakingUntil = 0;
   /** World seconds simulated by the last tick (0 when paused or held), for animation blends. */
   renderDt = 0;
   /** The player's hands are on the controls. */
@@ -735,6 +738,12 @@ export class Game {
       rig.update(0, this.follow, false, 0);
     }
     this.camera.updateMatrixWorld();
+  }
+
+  /** A line is spoken: by whom, and for how many seconds ('' to hush). */
+  talking(who: string, seconds: number): void {
+    this.speaking = who;
+    this.speakingUntil = this.time + seconds;
   }
 
   debugApi(): Record<string, unknown> {

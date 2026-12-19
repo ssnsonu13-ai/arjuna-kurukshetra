@@ -139,6 +139,58 @@ export function sampleClip(c: Clip, t: number, out: ClipPose): ClipPose {
   return out;
 }
 
+const means = new Map<Clip, Quaternion[]>();
+const _id = new Quaternion();
+
+/** Each part's average turn over the whole clip. */
+function meanOf(c: Clip): Quaternion[] {
+  let m = means.get(c);
+  if (m) return m;
+  m = Array.from({ length: PART_COUNT }, () => new Quaternion(0, 0, 0, 0));
+  const f = new ClipPose();
+  for (let k = 0; k < c.frames; k++) {
+    readFrame(c, k, f);
+    for (let i = 0; i < PART_COUNT; i++) {
+      const q = f.q[i]!;
+      const s = m[i]!;
+      // keep every sample on the same side of the sphere as the first
+      const sign = k === 0 || s.x * q.x + s.y * q.y + s.z * q.z + s.w * q.w >= 0 ? 1 : -1;
+      s.set(s.x + sign * q.x, s.y + sign * q.y, s.z + sign * q.z, s.w + sign * q.w);
+    }
+  }
+  for (const q of m) q.normalize();
+  means.set(c, m);
+  return m;
+}
+
+/**
+ * Only the movement of a clip, not its posture: each part's turn away from
+ * its own average, scaled by gain. Laid over a coded pose (applyClip with
+ * additive), a clip recorded sitting lends a standing figure its nods and
+ * shifts without sitting him down.
+ */
+export function sampleMovement(c: Clip, t: number, gain: number, out: ClipPose): ClipPose {
+  sampleClip(c, t, out);
+  const m = meanOf(c);
+  for (let i = 0; i < PART_COUNT; i++) {
+    const q = out.q[i]!;
+    q.multiply(_a.copy(m[i]!).invert());
+    q.copy(_id.identity().slerp(q, gain));
+  }
+  out.hips.set(0, 0, 0);
+  return out;
+}
+
+/**
+ * Turn the hands with the forearms, as the game's own figures hold them: a
+ * weapon carried in the fist then points where the game expects it to.
+ */
+export function handsFollowForearms(p: ClipPose): ClipPose {
+  p.q[P.HandL]!.copy(p.q[P.LArmL]!);
+  p.q[P.HandR]!.copy(p.q[P.LArmR]!);
+  return p;
+}
+
 /** The clip at a fraction (0..1) of its length: for cycles kept in step with the game's own stride. */
 export function sampleCycle(c: Clip, u: number, out: ClipPose): ClipPose {
   return sampleClip(c, (u - Math.floor(u)) * c.duration, out);
@@ -187,6 +239,7 @@ const newP = Array.from({ length: PART_COUNT }, () => new Vector3());
 const _s = new Vector3();
 const _v = new Vector3();
 const _yaw = new Quaternion();
+const _yawInv = new Quaternion();
 const _up = new Vector3(0, 1, 0);
 
 /**
@@ -202,6 +255,7 @@ export function applyClip(
   z: number,
   yaw: number,
   scale: number,
+  additive = false,
 ): void {
   _yaw.setFromAxisAngle(_up, yaw);
   for (let i = 0; i < PART_COUNT; i++) {
@@ -209,6 +263,7 @@ export function applyClip(
     const k = w[i]!;
     if (k > 0) {
       _a.multiplyQuaternions(_yaw, pose.q[i]!);
+      if (additive) _a.multiply(_yawInv.copy(_yaw).invert()).multiply(procQ[i]!);
       newQ[i]!.copy(procQ[i]!).slerp(_a, Math.min(k, 1));
     } else {
       newQ[i]!.copy(procQ[i]!);

@@ -17,7 +17,7 @@ import {
   poseThrust,
   type Carry,
 } from '../art/anim';
-import { ClipPose, applyClip, clip, lowerBody, mask, sampleCycle } from '../art/clips';
+import { ClipPose, applyClip, clip, handsFollowForearms, lowerBody, mask, sampleClip, sampleCycle } from '../art/clips';
 import { DARK_HORSES } from '../art/horse';
 import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
 import { GEAR, SKINS, TINTS, type Tint, type TintId } from '../art/soldiers';
@@ -54,6 +54,10 @@ const CORPSE_TIME = 7;
 /** metres from the camera within which troops run with the motion capture */
 const TROOP_CLIP_RANGE = 45;
 const _clipPose = new ClipPose();
+/** Seconds into the captured cut (Sword And Shield Slash) for a swing done to fraction a: its blade is fastest at 0.83 s, the game's blow lands at about 0.42. */
+function slashTime(a: number): number {
+  return a < 0.42 ? 0.15 + (a / 0.42) * (0.83 - 0.15) : 0.83 + ((a - 0.42) / 0.58) * (1.55 - 0.83);
+}
 const _clipMask = mask(0);
 const ENEMY_ARROW_SPEED = 46;
 const HORSE_SEAT = 0.56;
@@ -802,6 +806,7 @@ export class Units {
     const k = 1 - Math.exp(-22 * game.renderDt);
     const cam = game.camera.position;
     const run = clip('sprint');
+    const slash = clip('slash');
     for (const u of this.list) {
       if (!u.used) continue;
       const cdx = u.x - cam.x;
@@ -860,9 +865,16 @@ export class Units {
       }
       u.pose.blend(s, k);
       solveSkeleton(u.pose, u.x, rootY, u.z, u.yaw, u.scale, _mats);
+      const near = cdx * cdx + cdz * cdz < TROOP_CLIP_RANGE * TROOP_CLIP_RANGE;
+      // near the eye, a swordsman's cut is the captured one, the blow landing when the game says it lands
+      if (slash && near && u.kind === 'sword' && !rider && u.alive && u.attackT >= 0 && u.knockT <= 0) {
+        const a = clamp01(u.attackT);
+        const w = Math.min(1, a / 0.1, (1 - a) / 0.15);
+        applyClip(_mats, handsFollowForearms(sampleClip(slash, slashTime(a), _clipPose)), _clipMask.fill(w), u.x, rootY, u.z, u.yaw, u.scale);
+      }
       // near the eye, a foot soldier on the run takes the captured runner's legs; his arms keep their weapon
       if (run && !rider && u.alive && u.moving > 0.6 && u.knockT <= 0 && u.terrorT <= 0 && u.attackT < 0 && u.aimT <= 0) {
-        if (cdx * cdx + cdz * cdz < TROOP_CLIP_RANGE * TROOP_CLIP_RANGE) {
+        if (near) {
           lowerBody(clamp01((u.moving - 0.6) / 1.4), 0, _clipMask);
           applyClip(_mats, sampleCycle(run, u.phase / (2 * Math.PI), _clipPose), _clipMask, u.x, rootY, u.z, u.yaw, u.scale);
         }

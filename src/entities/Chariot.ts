@@ -16,7 +16,8 @@ import {
   type ChariotModel,
   type ChariotStyle,
 } from '../art/chariot';
-import type { Look } from '../art/figures';
+import { LOOK_KRISHNA, type Look } from '../art/figures';
+import { ClipPose, clip, sampleMovement } from '../art/clips';
 import { DARK_HORSES } from '../art/horse';
 import { Bow, HeroRig, solveArcher } from '../art/rig';
 import { Pose, makeMatrices, solveSkeleton } from '../art/skeleton';
@@ -27,6 +28,9 @@ import type { Game } from '../core/Game';
 import { angleDelta, clamp, clamp01, damp, dampAngle, wrapAngle } from '../core/math';
 import { FIELD, heightAt } from '../world/terrain';
 import { HitResult, Side, otherSide, type Actor, type ArrowHit, type Hittable } from './types';
+
+/** Which parts take the talking clip's movement: all above the hips. */
+const TALK_MASK = [0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1];
 import { disposeTree, pickFoe } from './util';
 
 export interface ChariotOpts {
@@ -123,6 +127,10 @@ export class Chariot implements Actor {
 
   /** Pose overrides for story scenes. */
   driverPose: ((p: Pose, t: number) => void) | null = null;
+  /** Krishna drives: he gestures as he speaks */
+  private krishna = false;
+  private talkK = 0;
+  private readonly talkPose = new ClipPose();
   warriorPose: ((p: Pose, t: number) => void) | null = null;
   /** Metres the car has sunk into the earth, and its list to one side. */
   sink = 0;
@@ -175,6 +183,7 @@ export class Chariot implements Actor {
     const driver = o.driver ?? 'soldier';
     this.soldierDriver = driver === 'soldier';
     if (driver !== 'soldier') {
+      this.krishna = driver === LOOK_KRISHNA;
       this.driverRig = new HeroRig(driver, 1.04, shadows);
       game.scene.add(this.driverRig.group);
     }
@@ -497,6 +506,18 @@ export class Chariot implements Actor {
         if (this.driverPose) this.driverPose(s, t);
         else poseDrive(s, t, clamp01(fast / 14), this.turnLean);
         rig.pose.blend(s, 1 - Math.exp(-8 * kdt));
+        // Krishna speaks with his hands while the car stands (motion capture, where it has loaded)
+        const talk = this.krishna && game.speaking === 'Krishna' && game.time < game.speakingUntil && fast < 1.5;
+        this.talkK = damp(this.talkK, talk ? 1 : 0, 3.5, kdt);
+        const c = this.talkK > 0.01 ? clip('talk') : null;
+        if (c) {
+          // the captured speaker sits; only his movement is taken, over Krishna standing at the reins
+          rig.clipPose = sampleMovement(c, t + this.seed, 1.6, this.talkPose);
+          rig.clipAdditive = true;
+          for (let i = 0; i < rig.clipMask.length; i++) rig.clipMask[i] = this.talkK * (TALK_MASK[i] ?? 0);
+        } else {
+          rig.clipPose = null;
+        }
         rig.solve();
       }
     } else if (this.soldierDriver && this.alive) {
